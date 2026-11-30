@@ -1464,12 +1464,12 @@ function renderRowCard(item) {
 
   return `
     <article class="menu-row-card" data-open-product="${item.id}" role="button" tabindex="0" aria-label="${esc(label)}">
-      <div class="row-card-head">
-        <h3 class="row-card-title" dir="auto">${esc(label)}</h3>
-        <span class="row-card-price" dir="ltr">${money(displayPrice)}</span>
-      </div>
       <div class="row-card-visual">
         ${visualHtml}
+        <div class="row-card-head">
+          <h3 class="row-card-title" dir="auto">${esc(label)}</h3>
+          <span class="row-card-price" dir="ltr">${money(displayPrice)}</span>
+        </div>
       </div>
     </article>`;
 }
