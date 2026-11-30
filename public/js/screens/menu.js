@@ -1,6 +1,6 @@
 import {
   api, esc, mediaSrc, money, storage, isoDate, loadSettings, setupFulfillment, deliveryFee, reveal,
-  setupBranches, orderConfirmation, prepareWhatsAppWindow, openWhatsApp, applyLanguage, tr, isAr,
+  setupBranches, orderConfirmation, prepareWhatsAppWindow, openWhatsApp, applyLanguage, syncFloatingWhatsApp, tr, isAr,
   saveCustomerPrefs, restoreCustomerPrefs, setupPromoField, getRecentOrders,
 } from '/js/common.js';
 import { buildItemSearchIndex, normalizeSearchText, trPairNote } from '/js/i18n-ar.js';
@@ -2073,6 +2073,7 @@ function setBranch(id) {
   renderOnboardingBranchGate();
   renderBranchBar();
   syncCheckoutBranch();
+  syncFloatingWhatsApp(shopBranches, selectedBranchId);
   renderCart();
   renderMenuReels();
   handleHashRouting();
@@ -2089,6 +2090,7 @@ form.addEventListener('change', (e) => {
 renderOnboardingBranchGate();
 renderBranchBar();
 syncCheckoutBranch();
+syncFloatingWhatsApp(shopBranches, selectedBranchId);
 restoreCustomerPrefs(form);
 promo = setupPromoField(form, { getSubtotal: cartSubtotalCents, onChange: renderCart });
 

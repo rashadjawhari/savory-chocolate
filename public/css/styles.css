@@ -4442,8 +4442,8 @@ textarea:focus-visible,
 body.is-onboarding .site-header,
 body.is-onboarding .site-footer,
 body.is-onboarding .bottom-bar,
-.wa-float,
-.wa-float-wrap {
+body.is-onboarding .wa-float,
+body.is-onboarding .wa-float-wrap {
   display: none !important;
 }
 
