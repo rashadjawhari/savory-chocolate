@@ -1853,11 +1853,41 @@ html { scrollbar-color: #845537 var(--bg); scrollbar-width: thin; }
 
 /* Agency credit */
 .credit { color: var(--muted); }
+.credit-omvi {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+  transition: transform 0.2s var(--ease), color 0.2s var(--ease);
+}
+.credit-omvi:hover {
+  color: var(--text);
+  transform: translateY(-1px);
+}
+.omvi-logo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(182, 132, 47, 0.38);
+  background: rgba(182, 132, 47, 0.08);
+}
+.omvi-mark {
+  width: 18px;
+  height: 18px;
+  color: #b6842f;
+  flex: none;
+}
 .omvi {
   font-family: var(--font-body);
+  font-size: 1.04rem;
   font-weight: 800;
-  letter-spacing: 0.32em;
-  margin-right: -0.32em;
+  letter-spacing: 0.28em;
+  margin-right: -0.28em;
   background: var(--gold-grad);
   -webkit-background-clip: text;
   background-clip: text;

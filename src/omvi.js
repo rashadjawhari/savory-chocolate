@@ -10,5 +10,5 @@ export const OMVI = {
   phone: '',
   whatsapp: '', // with country code, e.g. +961 70 123 456
   instagram: '', // full link, e.g. https://www.instagram.com/omvi/
-  website: '', // full link, e.g. https://omvi.com
+  website: 'https://omvi.live', // full link, e.g. https://omvi.com
 };

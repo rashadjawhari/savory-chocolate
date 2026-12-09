@@ -32,7 +32,13 @@
     </div>
     <div class="footer-bottom">
       <span>&copy; {{year}} {{shop_name}}. All rights reserved. &middot; Pay on pickup or delivery</span>
-      <a class="credit" href="#omvi">Website crafted by <span class="omvi">{{omvi_name}}</span></a>
+      <a class="credit credit-omvi" href="https://omvi.live" target="_blank" rel="noopener" aria-label="Created by OMVI (omvi.live)">
+        <span class="credit-label">Created by</span>
+        <span class="omvi-logo-pill">
+          <svg class="omvi-mark" viewBox="0 0 28 28" width="18" height="18" fill="none" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7" stroke="currentColor" stroke-width="2.2"/><circle cx="14" cy="14" r="5" stroke="currentColor" stroke-width="2.2"/></svg>
+          <span class="omvi">{{omvi_name}}</span>
+        </span>
+      </a>
     </div>
     <div class="footer-wordmark" aria-hidden="true">{{shop_name}}</div>
   </div>
