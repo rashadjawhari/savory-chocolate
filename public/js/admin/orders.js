@@ -116,7 +116,7 @@ export async function load() {
       <div class="card kpi-card"><span class="kpi-label">Active Kitchen Queue</span><strong class="kpi-val">${filterCounts.active}</strong></div>
       <div class="card kpi-card"><span class="kpi-label">Scheduled Today</span><strong class="kpi-val">${dueToday}</strong></div>
       <div class="card kpi-card"><span class="kpi-label">View Order Value</span><strong class="kpi-val">${money(revenueCents)}</strong></div>
-      <div class="card kpi-card"><span class="kpi-label">3D Cakes / Menu</span><strong class="kpi-val">${cakesCount} / ${Math.max(0, orders.length - cakesCount)}</strong></div>
+      <div class="card kpi-card"><span class="kpi-label">Cakes / Menu</span><strong class="kpi-val">${cakesCount} / ${Math.max(0, orders.length - cakesCount)}</strong></div>
     `;
   }
 
@@ -194,7 +194,7 @@ function printKitchenSheet(o) {
   <div class="head">
     <div>
       <h1>SAVORY · KITCHEN PREP SHEET</h1>
-      <div>${o.type === 'cake' ? '3D Custom Cake Order' : 'Patisserie Menu Order'}${o.branch ? ` · ${esc(o.branch)} Branch` : ''}</div>
+      <div>${o.type === 'cake' ? 'Custom Cake Order' : 'Patisserie Menu Order'}${o.branch ? ` · ${esc(o.branch)} Branch` : ''}</div>
     </div>
     <div class="code">${esc(o.code)}</div>
   </div>

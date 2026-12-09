@@ -74,12 +74,12 @@ let lastTrackedOrder = null;
 function renderOrder(order) {
   lastTrackedOrder = order;
   const ar = isAr();
-  rememberOrderCode(order.code, order.type === 'cake' ? '3D Cake' : 'Menu Order');
+  rememberOrderCode(order.code, order.type === 'cake' ? 'Custom Cake' : 'Menu Order');
   renderRecentOrders(order.code);
   resultCard.hidden = false;
   document.getElementById('t-code').textContent = order.code;
   document.getElementById('t-type').textContent = order.type === 'cake'
-    ? (ar ? 'طلب كيك مخصّص 3D' : '3D Custom Cake Order')
+    ? (ar ? 'طلب كيك حسب الطلب' : 'Custom Cake Order')
     : (ar ? 'طلب من قائمة سافوري' : 'Patisserie Menu Order');
   document.getElementById('t-greeting').textContent = ar
     ? `طلب ${order.customer_first_name}`

@@ -47,7 +47,7 @@
         <button type="button" role="tab" data-tab="messages">Messages <span class="badge" id="badge-messages" hidden></span></button>
         <button type="button" role="tab" data-tab="menu">Menu</button>
         <button type="button" role="tab" data-tab="offers">Offers &amp; Start</button>
-        <button type="button" role="tab" data-tab="cakes">Cake builder</button>
+        <button type="button" role="tab" data-tab="cakes">Cake orders</button>
         <button type="button" role="tab" data-tab="gallery">Gallery</button>
         <button type="button" role="tab" data-tab="reviews">Reviews</button>
         <button type="button" role="tab" data-tab="faq">FAQ</button>
@@ -171,8 +171,8 @@
       <section data-panel="cakes" hidden>
         <div class="panel-head">
           <div>
-            <h1>Cake builder</h1>
-            <p class="muted small">Every choice in the custom cake builder. A cake's price is the size price plus the extra charges of everything else the customer picks. "3D look" controls how a choice appears in the live preview.</p>
+            <h1>Cake order form</h1>
+            <p class="muted small">The choices on the custom cake order form: size (by number of people), filling, covering and cream color. A cake's price is the size price plus the extra charges of the filling and covering. Colors are asked for only after a covering marked "Has color choices", such as Cream.</p>
           </div>
         </div>
         <div id="options-list"></div>
@@ -449,7 +449,7 @@
           </div>
         </div>
         <div class="field" id="o-visual-field">
-          <label for="o-visual">3D look</label>
+          <label for="o-visual">Color choices</label>
           <select id="o-visual" name="visual"></select>
         </div>
       </div>
@@ -469,7 +469,7 @@
         <label class="checkbox"><input type="checkbox" name="scales" id="o-scales" checked> Price grows with cake size</label>
         <span class="hint">Untick for things that cost the same on any size, like candles or a topper.</span>
       </div>
-      <div class="field"><label class="checkbox"><input type="checkbox" name="available" id="o-available" checked> Available in the cake builder</label></div>
+      <div class="field"><label class="checkbox"><input type="checkbox" name="available" id="o-available" checked> Shown on the cake order form</label></div>
       <div class="form-error alert alert-error" role="alert" hidden></div>
       <div class="dialog-actions">
         <button type="button" class="btn btn-ghost" data-close>Cancel</button>

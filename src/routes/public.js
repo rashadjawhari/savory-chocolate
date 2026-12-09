@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { db, getSettings, transaction } from '../db.js';
-import { CAKE_GROUPS, scaledPrice } from '../cake-groups.js';
+import { CAKE_GROUPS, coveringShowsColors, scaledPrice } from '../cake-groups.js';
 import { parseOptions, priceChoices } from '../menu-options.js';
 import { withImage } from '../uploads.js';
 import { orderMessage, whatsappLink } from '../whatsapp.js';
@@ -207,7 +207,7 @@ router.post('/orders/cake', ...withImage((req, res) => {
   const message = text(body.message, 'Message on the cake', { max: 60 });
 
   const available = db.prepare(
-    'SELECT id, type, name, price_cents, price_scale, scales, lead_days FROM cake_options WHERE available = 1',
+    'SELECT id, type, name, price_cents, price_scale, scales, lead_days, visual FROM cake_options WHERE available = 1',
   ).all();
 
   // The size sets the multiplier for add-on prices and may need extra days of notice.
@@ -218,14 +218,19 @@ router.post('/orders/cake', ...withImage((req, res) => {
   const leadDays = (Number(settings.cake_lead_days) || 0) + (size?.lead_days || 0);
   const date = pickupDate(body.pickup_date, { minDaysAhead: leadDays });
   const time = pickupTime(body.pickup_time, date);
+  if (!time) throw bad('Please choose a time.');
   const cost = (o) => (o.type === 'size' || !o.scales ? o.price_cents : scaledPrice(o.price_cents, scale));
 
   const details = {};
   let price = 0;
 
+  const coverings = available.filter((o) => o.type === 'frosting');
+  const covering = coverings.find((o) => o.id === Number(body.frosting));
   for (const group of CAKE_GROUPS) {
     const options = available.filter((o) => o.type === group.key);
     if (!options.length) continue;
+    // A color is asked for only after a covering that comes in colors (Cream, not Fondant).
+    if (group.key === 'color' && !coveringShowsColors(covering, coverings)) continue;
     const byId = new Map(options.map((o) => [o.id, o]));
 
     if (group.mode === 'single') {
@@ -247,7 +252,7 @@ router.post('/orders/cake', ...withImage((req, res) => {
   }
   if (message) details.message = message;
 
-  const title = [details.size, details.tiers].filter(Boolean).join(', ');
+  const title = details.size || '';
   const line = { name: `Custom cake${title ? ` (${title})` : ''}`, unit_price_cents: price, quantity: 1, details };
 
   const branch = pickBranch(body);

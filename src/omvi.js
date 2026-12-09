@@ -4,7 +4,7 @@
 export const OMVI = {
   name: 'OMVI',
   tagline: 'Websites that work as beautifully as they look.',
-  about: 'OMVI designs and builds websites for businesses: modern design, online ordering, admin dashboards and interactive 3D experiences like the cake builder on this site. We take care of everything from the first idea to the finished, working website.',
+  about: 'OMVI designs and builds websites for businesses: modern design, online ordering, admin dashboards and interactive 3D experiences. We take care of everything from the first idea to the finished, working website.',
   services: ['Website design', 'Online ordering', '3D & interactive', 'Admin dashboards'],
   email: '',
   phone: '',

@@ -1,31 +1,6 @@
-// The steps of the cake builder. Options inside each group are managed by the admin;
-// the groups themselves are fixed because the 3D preview knows how to draw them.
-//
-// mode:   'single' = pick one (required when the group has options), 'multi' = pick any.
-// color:  options carry a hex color the 3D cake uses.
-// visuals: allowed values for an option's `visual` key, i.e. what the 3D cake draws for it.
-export const CAKE_GROUPS = [
-  { key: 'shape', label: 'Shape', mode: 'single', visuals: ['round', 'square', 'heart'] },
-  { key: 'size', label: 'Size', mode: 'single', hint: 'The price of a size is the starting price of the cake.' },
-  { key: 'tiers', label: 'Tiers', mode: 'single', visuals: ['1', '2', '3'] },
-  { key: 'flavor', label: 'Cake flavor', mode: 'single' },
-  { key: 'filling', label: 'Filling', mode: 'single' },
-  { key: 'frosting', label: 'Frosting', mode: 'single' },
-  { key: 'color', label: 'Frosting color', mode: 'single', color: true },
-  { key: 'drip', label: 'Drip', mode: 'single', color: true, visuals: ['', 'metallic'], hint: 'Leave the color empty for "no drip".' },
-  { key: 'toppings', label: 'Toppings', mode: 'multi', visuals: ['', 'berries', 'macarons', 'shards', 'goldleaf', 'sprinkles', 'flowers', 'cherries'] },
-  { key: 'extras', label: 'Extras', mode: 'multi', visuals: ['', 'candles', 'topper', 'sparklers'] },
-  { key: 'dietary', label: 'Dietary needs', mode: 'multi' },
-];
+// The order form's steps are shared with the browser code, so they live in public/js/cake-groups.js.
+export { CAKE_GROUPS, CAKE_GROUP_KEYS, coveringShowsColors, scaledPrice } from '../public/js/cake-groups.js';
 
-export const CAKE_GROUP_KEYS = CAKE_GROUPS.map((g) => g.key);
-
-// An add-on's price for the chosen size: its base price times the size's multiplier, rounded to
-// the nearest 0.50. public/js/cakes.js uses the same formula to show prices, so keep them in sync.
-export function scaledPrice(cents, scale) {
-  if (!cents || scale === 1) return cents;
-  return Math.round((cents * scale) / 50) * 50;
-}
 
 // Starter options, added the first time a group is empty.
 export const CAKE_SEEDS = {

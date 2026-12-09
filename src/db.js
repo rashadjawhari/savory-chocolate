@@ -104,6 +104,7 @@ const MIGRATIONS = [
   migrateToVersion10,
   migrateToVersion11,
   migrateToVersion12,
+  migrateToVersion13,
 ];
 const LATEST = MIGRATIONS.length;
 
@@ -420,6 +421,24 @@ function migrateToVersion11() {
   db.prepare("UPDATE offers SET image = REPLACE(image, '.jpg', '.webp') WHERE image LIKE '/img/%.jpg'").run();
   db.prepare("UPDATE onboarding_slides SET media_url = REPLACE(media_url, '.jpg', '.webp') WHERE media_url LIKE '/img/%.jpg'").run();
   db.prepare("UPDATE gallery_images SET image = REPLACE(image, '.jpg', '.webp') WHERE image LIKE '/img/%.jpg'").run();
+}
+
+// Version 13: the simple cake order form. Coverings become Cream (which asks for a color) and Fondant,
+// and sizes are named by how many people they serve. Options of the dropped 3D steps stay in the table, unused.
+function migrateToVersion13() {
+  const coverings = db.prepare("SELECT id, name, visual FROM cake_options WHERE type = 'frosting'").all();
+  if (!coverings.some((o) => o.visual === 'colors' || /^(cream|fondant)$/i.test(o.name))) {
+    db.prepare("UPDATE cake_options SET available = 0 WHERE type = 'frosting'").run();
+    const add = db.prepare("INSERT INTO cake_options (type, name, description, price_cents, visual, sort_order) VALUES ('frosting', ?, ?, 0, ?, ?)");
+    add.run('Cream', 'Comes in colors', 'colors', 0);
+    add.run('Fondant', 'Sugar paste', '', 1);
+  }
+  // "6\" round" / "Serves 8–10"  ->  "8–10 people" / "6\" round"
+  const rename = db.prepare('UPDATE cake_options SET name = ?, description = ? WHERE id = ?');
+  for (const o of db.prepare("SELECT id, name, description FROM cake_options WHERE type = 'size'").all()) {
+    const serves = /^serves\s+(.+)$/i.exec(o.description.trim());
+    if (serves) rename.run(`${serves[1]} people`, o.name, o.id);
+  }
 }
 
 // Version 12: which branches sell each menu item. A JSON list of branch ids; an empty list means every branch.

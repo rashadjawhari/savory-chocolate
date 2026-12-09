@@ -361,6 +361,19 @@ const UI_AR = new Map([
   ['Allergies, gift wrapping or delivery instructions…', 'حساسية غذائية، تغليف هدايا أو تعليمات التوصيل…'],
   ["We're not taking online orders right now. Please give us a call instead.", 'الطلبات الإلكترونية متوقفة مؤقتاً. يرجى الاتصال بالفرع مباشرة.'],
 
+  // Simple cake order form
+  ['Covering', 'الغلاف'],
+  ['Cream color', 'لون الكريمة'],
+  ['Cream', 'كريمة'],
+  ['Fondant', 'عجينة سكر'],
+  ['Comes in colors', 'متوفرة بعدة ألوان'],
+  ['Sugar paste', 'عجينة السكر'],
+  ['6" round', 'قالب دائري 6 إنش'],
+  ['8" round', 'قالب دائري 8 إنش'],
+  ['10" round', 'قالب دائري 10 إنش'],
+  ['Happy Birthday, Sara!', 'عيد ميلاد سعيد يا سارة!'],
+  ['Allergies or special requests', 'حساسية غذائية أو طلبات خاصة'],
+
   // 3D Cakes & Tracker
   ['INTERACTIVE 3D STUDIO', 'استوديو 3D التفاعلي'],
   ['CUSTOM CELEBRATIONS', 'كيك المناسبات الخاصة'],

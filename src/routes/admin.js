@@ -328,8 +328,8 @@ router.delete('/onboarding/:id', (req, res) => {
 function cakeOptionFields(body) {
   const group = CAKE_GROUPS.find((g) => g.key === String(body.type));
   if (!group) throw bad('Unknown option type.');
-  const visual = text(body.visual, 'Look in 3D', { max: 20 });
-  if (visual && !(group.visuals || []).includes(visual)) throw bad('That 3D look isn\'t available for this group.');
+  const visual = text(body.visual, 'Color choices', { max: 20 });
+  if (visual && !(group.visuals || []).includes(visual)) throw bad('That setting isn\'t available for this group.');
   return {
     type: group.key,
     name: text(body.name, 'Name', { required: true, max: 80 }),

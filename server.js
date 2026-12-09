@@ -8,7 +8,6 @@ import { router as publicApi } from './src/routes/public.js';
 import { router as adminApi } from './src/routes/admin.js';
 
 const PUBLIC_DIR = path.resolve('public');
-const THREE_DIR = path.resolve('node_modules/three');
 
 function detectSiteMode(req, forcedMode) {
   const mode = (forcedMode || process.env.SITE_MODE || req.headers['x-savory-site'] || '').toLowerCase().trim();
@@ -112,8 +111,6 @@ export function createApp(forcedSiteMode = '') {
   });
 
   app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
-  app.use('/vendor/three/build', express.static(path.join(THREE_DIR, 'build'), { maxAge: '30d' }));
-  app.use('/vendor/three/addons', express.static(path.join(THREE_DIR, 'examples/jsm'), { maxAge: '30d' }));
   app.use(express.static(PUBLIC_DIR));
 
   app.use((req, res) => {

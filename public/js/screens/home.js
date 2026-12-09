@@ -1,21 +1,11 @@
-import { api, esc, mediaSrc, money, storage, reveal, loadSettings, tr } from '/js/common.js';
-import { createCakeStage, renderCakeSnapshot, releaseSnapshots } from '/js/cake3d.js';
-import { SIGNATURE_DESIGNS } from '/js/designs.js';
+import { api, esc, mediaSrc, money, reveal, loadSettings, tr } from '/js/common.js';
 import { illustrationFor } from '/js/illustrations.js';
 import { mountReelsStrip } from '/js/social-reels.js';
 
 // The home page leads with photos. The first three gallery photos (in the admin's Gallery order)
-// fill the hero and the two "ways to order" tiles. Until there are photos, the hero shows the live
-// 3D cake and the tiles show a cake render and a chocolate illustration.
-
-const HERO_CAKE = {
-  name: 'Royal Ganache Crown',
-  cake: {
-    shape: 'round', tiers: 3, size: 1,
-    tierColors: ['#efe0c9', '#f0c9c2', '#efe0c9'], drip: '#2b160d',
-    toppings: ['berries', 'goldleaf'], extras: ['candles'],
-  },
-};
+// fill the hero and the two "ways to order" tiles. Until there are photos, the hero and the cakes
+// tile show one of Savory's own cake photos and the chocolates tile shows an illustration.
+const FALLBACK_CAKE_PHOTO = '/img/social/cake-heart-chocolate.webp';
 
 const MENU_URL = document.querySelector('#ways a.at-tile:last-child')?.getAttribute('href') || '/menu';
 const menuProductHref = (id) => `${MENU_URL.replace(/\/$/, '')}/#product/${id}`;
@@ -37,19 +27,15 @@ if (gallery[0]) {
   heroMedia.innerHTML = photo(gallery[0], { eager: true });
   heroCaption.textContent = gallery[0].caption || '';
   heroCaption.hidden = !gallery[0].caption;
-} else {
-  const stage = createCakeStage(document.getElementById('hero-stage'), { float: true });
-  stage?.setCake(HERO_CAKE.cake, { intro: true });
-  if (!stage) heroCaption.querySelector('.at-drag')?.remove();
 }
 
 // ---------- Two ways to order ----------
 
 const cakesTile = document.getElementById('tile-cakes-media');
 const menuTile = document.getElementById('tile-menu-media');
-const showcase = SIGNATURE_DESIGNS.find((d) => d.id === 'midnight') || SIGNATURE_DESIGNS[0];
-
-if (gallery[1]) cakesTile.innerHTML = photo(gallery[1]);
+cakesTile.innerHTML = gallery[1]
+  ? photo(gallery[1])
+  : `<img src="${FALLBACK_CAKE_PHOTO}" alt="A Savory cake" loading="lazy" decoding="async">`;
 
 // ---------- Most loved: one standout per category, items with photos first ----------
 
@@ -62,8 +48,6 @@ for (const item of ranked) {
   picks.push(item);
   if (picks.length === 4) break;
 }
-const designsEl = document.getElementById('designs');
-const DESIGNS = SIGNATURE_DESIGNS.slice(0, 3);
 
 function renderHomeCatalogBlocks() {
   if (picks.length) {
@@ -79,11 +63,6 @@ function renderHomeCatalogBlocks() {
       </a>`).join('');
     document.getElementById('loved').hidden = false;
   }
-
-  designsEl.querySelectorAll('.at-design').forEach((el, idx) => {
-    const labelEl = el.querySelector('span');
-    if (labelEl && DESIGNS[idx]) labelEl.textContent = tr(DESIGNS[idx].name);
-  });
 
   mountReelsStrip(document.getElementById('reels-grid'), {
     menuItems: menu,
@@ -103,52 +82,7 @@ else {
   menuTile.innerHTML = `<div class="at-art">${illustrationFor(pick || { name: 'Chocolate' })}</div>`;
 }
 
-// ---------- Signature designs (rendered once, then cached in the browser) ----------
-
-designsEl.innerHTML = DESIGNS.map((d) => `
-  <a class="at-design" href="/cakes?design=${esc(d.id)}" data-reveal>
-    <div class="at-design-render" data-render="${esc(d.id)}"></div>
-    <span>${esc(tr(d.name))}</span>
-  </a>`).join('');
-
 window.addEventListener('savory:langchange', renderHomeCatalogBlocks);
-
-const RENDER_CACHE = 'sc_design_render_v2_';
-async function renderOne(design) {
-  let url = storage.get(RENDER_CACHE + design.id, null);
-  let fresh = false;
-  if (!url) {
-    try {
-      url = await renderCakeSnapshot(design.cake, { width: 560, height: 560, type: 'image/webp', quality: 0.86 });
-      if (url) { storage.set(RENDER_CACHE + design.id, url); fresh = true; }
-    } catch { /* the illustration below stands in */ }
-  }
-  return { url: url || '/img/cake.svg', fresh };
-}
-
-async function renderDesigns() {
-  let rendered = false;
-  for (const d of [showcase, ...DESIGNS.filter((x) => x.id !== showcase.id)]) {
-    const { url, fresh } = await renderOne(d);
-    rendered ||= fresh;
-    const img = `<img src="${url}" alt="${esc(d.name)}: ${esc(d.description)}" width="560" height="560">`;
-    const slot = designsEl.querySelector(`[data-render="${d.id}"]`);
-    if (slot) slot.innerHTML = img;
-    if (d.id === showcase.id && !gallery[1]) cakesTile.innerHTML = `<div class="at-render">${img}</div>`;
-    await new Promise((r) => setTimeout(r, 30));
-  }
-  if (rendered) releaseSnapshots();
-}
-// Render once the tiles or the designs come near the screen (either may be in view first,
-// e.g. when the browser restores a scrolled position on reload).
-const renderWatch = new IntersectionObserver((entries, observer) => {
-  if (entries.some((e) => e.isIntersecting)) {
-    observer.disconnect();
-    (window.requestIdleCallback || setTimeout)(renderDesigns);
-  }
-}, { rootMargin: '300px 0px' });
-renderWatch.observe(document.getElementById('ways'));
-renderWatch.observe(designsEl);
 
 // ---------- One review at a time ----------
 

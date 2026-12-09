@@ -12,7 +12,6 @@ import { renderPage } from '../src/pages.js';
 const ROOT = path.resolve('.');
 const DIST = path.join(ROOT, 'dist');
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const THREE_DIR = path.join(ROOT, 'node_modules', 'three');
 
 const URLS = {
   cakesSiteUrl: process.env.CAKES_SITE_URL || 'https://savory-962f3-cakes.web.app',
@@ -52,14 +51,6 @@ function prepareSiteDir(targetName) {
 
   // Copy public assets
   fs.cpSync(PUBLIC_DIR, dir, { recursive: true });
-
-  // Copy Three.js vendor bundles
-  const vendorBuild = path.join(dir, 'vendor', 'three', 'build');
-  const vendorAddons = path.join(dir, 'vendor', 'three', 'addons');
-  fs.mkdirSync(vendorBuild, { recursive: true });
-  fs.mkdirSync(vendorAddons, { recursive: true });
-  fs.cpSync(path.join(THREE_DIR, 'build'), vendorBuild, { recursive: true });
-  fs.cpSync(path.join(THREE_DIR, 'examples', 'jsm'), vendorAddons, { recursive: true });
 
   // Copy any local uploaded images
   if (fs.existsSync(UPLOAD_DIR)) {

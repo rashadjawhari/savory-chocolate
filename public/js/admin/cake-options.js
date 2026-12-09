@@ -1,13 +1,9 @@
 import { $, esc, money, adminApi, toast, formError, busy, cents, errorBlock } from './core.js';
 
+// Coverings: whether picking one asks the customer for a color (Cream does, Fondant doesn't).
 const VISUAL_LABELS = {
-  '': 'Not shown in 3D',
-  round: 'Round', square: 'Square', heart: 'Heart',
-  1: 'One tier', 2: 'Two tiers', 3: 'Three tiers',
-  metallic: 'Metallic gold',
-  berries: 'Berries', macarons: 'Macarons', shards: 'Chocolate shards', goldleaf: 'Gold leaf',
-  sprinkles: 'Sprinkles', flowers: 'Flowers', cherries: 'Cherries',
-  candles: 'Candles', topper: 'Gold topper', sparklers: 'Sparklers',
+  '': 'No color choices',
+  colors: 'Has color choices',
 };
 
 let groups = [];
@@ -42,7 +38,7 @@ function render() {
     const list = options.filter((o) => o.type === g.key);
     const shown = list.filter((o) => o.available).length;
     const warning = g.mode === 'single' && list.length && !shown
-      ? `<p class="alert alert-error" style="margin: 0 20px 14px;">Every ${esc(g.label.toLowerCase())} choice is hidden, so this step is skipped in the builder.</p>` : '';
+      ? `<p class="alert alert-error" style="margin: 0 20px 14px;">Every ${esc(g.label.toLowerCase())} choice is hidden, so this step is skipped on the order form.</p>` : '';
     return `
       <div class="card list-card">
         <div class="list-head">
@@ -60,14 +56,14 @@ function render() {
                 ${g.color ? `<span class="swatch-sm" style="background: ${o.visual === 'metallic' ? 'var(--gold-grad)' : esc(o.color || 'transparent')}; ${o.color ? '' : 'border-style: dashed;'}"></span>` : ''}
                 ${esc(o.name)}
                 ${o.available ? '' : '<span class="pill">Hidden</span>'}
-                ${o.visual && VISUAL_LABELS[o.visual] && g.visuals ? `<span class="pill cake">3D: ${esc(VISUAL_LABELS[o.visual])}</span>` : ''}
+                ${o.visual === 'colors' && g.visuals ? '<span class="pill cake">Color choices</span>' : ''}
                 ${sizeNote(o)}
               </div>
               ${o.description ? `<div class="desc">${esc(o.description)}</div>` : ''}
             </div>
             <div class="price">${priceLabel(o)}</div>
             <div class="row-actions">
-              <label class="switch" title="Available in the cake builder"><input type="checkbox" data-toggle="${o.id}" ${o.available ? 'checked' : ''}> Shown</label>
+              <label class="switch" title="Shown on the cake order form"><input type="checkbox" data-toggle="${o.id}" ${o.available ? 'checked' : ''}> Shown</label>
               <button type="button" class="btn btn-ghost btn-sm" data-edit="${o.id}">Edit</button>
               <button type="button" class="btn btn-danger btn-sm" data-delete="${o.id}">Delete</button>
             </div>

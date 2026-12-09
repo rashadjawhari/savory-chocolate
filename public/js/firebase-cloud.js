@@ -1,6 +1,7 @@
 // Cloud Firestore & Firebase Authentication adapter for SAVORY static deployments.
 // Lazy-loads the modular Firebase Web SDK v11 only when running outside Express (/api/*),
 // keeping local Node/SQLite fast and zero-dependency while syncing cloud sites live.
+import { CAKE_GROUPS } from './cake-groups.js';
 import { parsePromoCodes } from './promo.js';
 
 export const FIREBASE_CONFIG = {
@@ -65,7 +66,7 @@ export function extractCatalogPayload(state) {
     menu_items: state.menu_items || [],
     offers: state.offers || [],
     onboarding_slides: state.onboarding_slides || [],
-    cake_groups: state.cake_groups || [],
+    cake_groups: CAKE_GROUPS,
     cake_options: state.cake_options || [],
     gallery_images: state.gallery_images || [],
     reviews: state.reviews || [],

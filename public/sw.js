@@ -13,7 +13,6 @@ const STATIC_ASSETS = [
   '/img/onboarding-box.webp',
   '/js/common.js',
   '/js/audio.js',
-  '/js/cake3d.js',
   '/js/confetti.js',
   '/js/illustrations.js',
   '/manifest.webmanifest',

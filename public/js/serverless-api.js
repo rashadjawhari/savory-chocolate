@@ -2,6 +2,9 @@
 // Syncs live across devices with Cloud Firestore + Firebase Auth when enabled,
 // and gracefully falls back to /seed.json + localStorage offline or pre-setup.
 import { evaluatePromo, normalizePromoList } from './promo.js';
+// The cake form's steps come from the code, not from saved data, so an old copy in Firestore
+// or in a visitor's browser can't bring back the dropped 3D steps.
+import { CAKE_GROUPS, coveringShowsColors, scaledPrice } from './cake-groups.js';
 import {
   cloudFetchPublicState,
   cloudLookupPromo,
@@ -212,7 +215,7 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
   if (method === 'GET' && path === '/api/cake-options') {
     const rows = (state.cake_options || []).filter((r) => r.available !== 0);
     return {
-      groups: (state.cake_groups || []).map((g) => ({
+      groups: CAKE_GROUPS.map((g) => ({
         key: g.key,
         label: g.label,
         mode: g.mode,
@@ -275,32 +278,7 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
   }
 
   if (method === 'POST' && path === '/api/orders/cake') {
-    const optsById = new Map((state.cake_options || []).map((o) => [Number(o.id), o]));
-    const size = optsById.get(Number(data.size));
-    const scale = Number(size?.price_scale) || 1;
-    const details = {};
-    let unitPrice = 0;
-
-    for (const g of state.cake_groups || []) {
-      const rawPick = data[g.key];
-      if (!rawPick) continue;
-      if (g.mode === 'multi') {
-        const ids = Array.isArray(rawPick) ? rawPick : String(rawPick).split(',').filter(Boolean);
-        const picked = ids.map((id) => optsById.get(Number(id))).filter(Boolean);
-        if (picked.length) {
-          details[g.key] = picked.map((p) => p.name).join(', ');
-          for (const p of picked) {
-            unitPrice += p.scales ? Math.round((p.price_cents * scale) / 25) * 25 : p.price_cents;
-          }
-        }
-      } else {
-        const p = optsById.get(Number(rawPick));
-        if (p) {
-          details[g.key] = p.name;
-          unitPrice += g.key === 'size' ? p.price_cents : (p.scales ? Math.round((p.price_cents * scale) / 25) * 25 : p.price_cents);
-        }
-      }
-    }
+    const { details, unitPrice } = checkCakeOrder(state, data);
     if (data.message) details.message = String(data.message).trim();
     if (data.design_notes) details.design_notes = String(data.design_notes).trim();
 
@@ -314,7 +292,7 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
     const branchObj = (state.branches || []).find((b) => String(b.id) === String(data.branch));
     const code = makeCode();
     const item = {
-      name: `Custom Cake (${details.size || 'Custom'})`,
+      name: `Custom cake (${details.size || 'Custom'})`,
       unit_price_cents: unitPrice,
       quantity: qty,
       details,
@@ -547,7 +525,7 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
     return { ok: true };
   }
   if (method === 'GET' && path === '/api/admin/cake-options') {
-    return { groups: state.cake_groups || [], options: sortRows(state.cake_options) };
+    return { groups: CAKE_GROUPS, options: sortRows(state.cake_options) };
   }
   if (method === 'GET' && path === '/api/admin/settings') {
     const cloudSettings = await cloudAdminGetSettings(state.settings || {});
@@ -659,6 +637,45 @@ function pickBranchIds(value, existing, state) {
   return open.every((id) => picked.includes(id)) ? [] : picked.sort((a, b) => a - b);
 }
 
+// Checks a cake order and prices it, with the same rules as POST /orders/cake in src/routes/public.js.
+// Plain function (no Firebase or browser storage), so it can be tested on its own.
+export function checkCakeOrder(state, data) {
+  // Hidden options don't count, each step that has choices needs one,
+  // and a color is needed only after a covering that comes in colors.
+  const available = (state.cake_options || []).filter((o) => o.available !== 0);
+  const pickFrom = (key) => available.find((o) => o.type === key && Number(o.id) === Number(data[key]));
+  const size = pickFrom('size');
+  const scale = Number(size?.price_scale) || 1;
+
+  const time = String(data.pickup_time || '').trim();
+  if (!time) fail(400, 'Please choose a time.');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) fail(400, 'Time is not valid.');
+  const leadDays = (Number(state.settings?.cake_lead_days) || 0) + (Number(size?.lead_days) || 0);
+  const soonest = new Date();
+  soonest.setDate(soonest.getDate() + leadDays);
+  const earliest = `${soonest.getFullYear()}-${String(soonest.getMonth() + 1).padStart(2, '0')}-${String(soonest.getDate()).padStart(2, '0')}`;
+  const date = String(data.pickup_date || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(400, 'Please choose a date.');
+  if (date < earliest) fail(400, `Please choose a date on or after ${earliest}.`);
+  const openBranches = (state.branches || []).filter((b) => b.available !== 0);
+  if (openBranches.length > 1 && !openBranches.some((b) => String(b.id) === String(data.branch))) fail(400, 'Please choose a branch.');
+
+  const coverings = available.filter((o) => o.type === 'frosting');
+  const covering = pickFrom('frosting');
+  const details = {};
+  let unitPrice = 0;
+  for (const g of CAKE_GROUPS) {
+    if (!available.some((o) => o.type === g.key)) continue;
+    if (g.key === 'color' && !coveringShowsColors(covering, coverings)) continue;
+    const p = pickFrom(g.key);
+    if (!p) fail(400, `Please choose a ${g.label.toLowerCase()}.`);
+    details[g.key] = p.name;
+    const cents = Number(p.price_cents) || 0;
+    unitPrice += g.key === 'size' || !p.scales ? cents : scaledPrice(cents, scale);
+  }
+  return { details, unitPrice };
+}
+
 function fail(status, message) {
   const err = new Error(message);
   err.status = status;
@@ -759,14 +776,19 @@ const COLLECTIONS = {
     key: 'cake_options',
     label: 'Option',
     fields: (d) => {
-      const isSize = d.type === 'size';
+      // Same checks as cakeOptionFields in src/routes/admin.js.
+      const group = CAKE_GROUPS.find((g) => g.key === str(d.type));
+      if (!group) fail(400, 'Unknown option type.');
+      const visual = str(d.visual);
+      if (visual && !(group.visuals || []).includes(visual)) fail(400, 'That setting isn\'t available for this group.');
+      const isSize = group.key === 'size';
       const f = {
-        type: str(d.type),
+        type: group.key,
         name: str(d.name),
         description: str(d.description),
         price_cents: toCents(d.price),
-        color: str(d.color),
-        visual: str(d.visual),
+        color: group.color ? str(d.color) : '',
+        visual,
         available: bool(d.available) ? 1 : 0,
         sort_order: toInt(d.sort_order),
         price_scale: isSize ? Math.round((Number(d.price_scale) || 1) * 100) / 100 : 1,

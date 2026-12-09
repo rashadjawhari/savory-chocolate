@@ -21,11 +21,9 @@
       </div>
       <figure class="at-hero-media" data-reveal style="--delay: 0.1s">
         <div class="at-media at-media-dark at-hero-frame" id="hero-media">
-          <div class="at-stage" id="hero-stage">
-            <img class="fallback" src="/img/cake.svg" alt="A three-tier chocolate cake">
-          </div>
+          <img src="/img/social/cake-heart-chocolate.webp" alt="A Savory chocolate cake" fetchpriority="high" decoding="async">
         </div>
-        <figcaption class="at-caption" id="hero-caption"><span class="at-drag">Drag to spin · </span>Royal Ganache Crown</figcaption>
+        <figcaption class="at-caption" id="hero-caption" hidden></figcaption>
       </figure>
     </section>
 
@@ -35,7 +33,7 @@
         <a class="at-tile" href="/cakes" data-reveal>
           <div class="at-media at-media-dark at-tile-media" id="tile-cakes-media"></div>
           <h3 data-i18n="home_cakes_title">Celebration cakes</h3>
-          <p id="tile-cakes-note" data-i18n="home_cakes_note">Design yours in 3D and we bake it fresh.</p>
+          <p id="tile-cakes-note" data-i18n="home_cakes_note">Tell us the day, the size and the flavors, and we bake it fresh.</p>
         </a>
         <a class="at-tile" href="{{menu_site_url}}" data-reveal>
           <div class="at-media at-media-deep at-tile-media" id="tile-menu-media"></div>
@@ -56,16 +54,20 @@
     <section class="at-band" id="builder" aria-labelledby="builder-title">
       <div class="at-wrap at-band-inner">
         <div class="at-band-copy" data-reveal>
-          <p class="at-kicker" data-i18n="home_builder_kicker">Cake builder</p>
-          <h2 id="builder-title" data-i18n="home_builder_title">See your cake before we bake it.</h2>
+          <p class="at-kicker" data-i18n="home_builder_kicker">Custom cakes</p>
+          <h2 id="builder-title" data-i18n="home_builder_title">Order your cake in a few steps.</h2>
           <ol class="at-steps">
-            <li><span>1</span><span data-i18n="home_step1">Shape, size and tiers</span></li>
-            <li><span>2</span><span data-i18n="home_step2">Flavour, filling and frosting</span></li>
-            <li><span>3</span><span data-i18n="home_step3">Drip, toppings and your message</span></li>
+            <li><span>1</span><span data-i18n="home_step1">Day, time and branch</span></li>
+            <li><span>2</span><span data-i18n="home_step2">Number of people, filling and covering</span></li>
+            <li><span>3</span><span data-i18n="home_step3">Your message, and we confirm on WhatsApp</span></li>
           </ol>
-          <a class="at-btn at-btn-gold" href="/cakes" data-i18n="home_start_designing">Start designing</a>
+          <a class="at-btn at-btn-gold" href="/cakes" data-i18n="home_start_designing">Order a cake</a>
         </div>
-        <div class="at-designs" id="designs" aria-label="Signature cake designs"></div>
+        <div class="at-designs" id="designs" aria-label="Cakes from our kitchen">
+          <a class="at-design" href="/cakes"><div class="at-design-render"><img src="/img/social/cake-gentleman-tux.webp" alt="A Savory celebration cake" loading="lazy" decoding="async"></div></a>
+          <a class="at-design" href="/cakes"><div class="at-design-render"><img src="/img/social/cake-moms-slice.webp" alt="A Savory celebration cake" loading="lazy" decoding="async"></div></a>
+          <a class="at-design" href="/cakes"><div class="at-design-render"><img src="/img/social/cake-unicorn-tiers.webp" alt="A Savory celebration cake" loading="lazy" decoding="async"></div></a>
+        </div>
       </div>
     </section>
 
