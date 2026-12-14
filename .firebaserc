@@ -15,19 +15,6 @@
           "savory-962f3-admin"
         ]
       }
-    },
-    "savory-lb": {
-      "hosting": {
-        "cakes": [
-          "savory-lb-cakes"
-        ],
-        "menu": [
-          "savory-lb-menu"
-        ],
-        "admin": [
-          "savory-lb-admin"
-        ]
-      }
     }
   },
   "etags": {}
