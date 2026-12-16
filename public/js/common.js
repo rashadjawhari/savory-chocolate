@@ -46,6 +46,7 @@ export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ESC
 export function mediaSrc(value) {
   const raw = String(value ?? '').trim();
   if (!raw) return '';
+  if (/^data:image\//i.test(raw)) return raw;
   if (raw.startsWith('/')) return raw.replace(/^(\/img\/.+)\.jpg(\?.*)?$/i, '$1.webp$2');
   if (/^https?:\/\//i.test(raw)) return raw;
   return `/uploads/${raw}`;

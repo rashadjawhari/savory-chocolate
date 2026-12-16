@@ -546,14 +546,22 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
     return state.settings;
   }
   if (method === 'POST' && path === '/api/admin/gallery') {
-    fail(400, 'Photo uploads need the live server. This preview site can\'t store photos.');
+    if (!str(data.image_url) && !(form instanceof FormData && [...form.values()].some((v) => v instanceof File && v.size > 0))) {
+      fail(400, 'Please choose an image file to upload.');
+    }
   }
 
-  // Reject binary file uploads cleanly when running in static Firebase Hosting mode.
+  // Compress uploaded admin images client-side to compact WebP/JPEG data URLs for Firestore sync.
   if (form instanceof FormData) {
-    for (const v of form.values()) {
+    for (const [k, v] of form.entries()) {
       if (v instanceof File && v.size > 0) {
-        fail(400, 'File uploads require the live Node server. Paste a /img/... preset path or https:// URL instead.');
+        if (k === 'image' || k === 'media') {
+          const dataUrl = await compressImageFile(v);
+          if (k === 'media') data.media_url = dataUrl;
+          else data.image_url = dataUrl;
+        } else {
+          fail(400, 'File uploads require the live Node server. Paste a /img/... preset path or https:// URL instead.');
+        }
       }
     }
   }
@@ -590,8 +598,8 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
       if (method === 'POST' && collection.fields) {
         const row = { id: nextId(rows), ...collection.fields(data, null, state) };
         rows.push(row);
+        await saveCatalogToCloud(state);
         saveDb(state);
-        await cloudAdminSaveCatalog(state).catch(() => {});
         return collection.out ? collection.out(row) : row;
       }
     } else {
@@ -599,15 +607,15 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
       if (index === -1) fail(404, `${collection.label} not found.`);
       if (method === 'DELETE') {
         rows.splice(index, 1);
+        await saveCatalogToCloud(state);
         saveDb(state);
-        await cloudAdminSaveCatalog(state).catch(() => {});
         return { ok: true };
       }
       const update = method === 'PATCH' ? collection.patch : collection.fields;
       if ((method === 'PUT' || method === 'PATCH') && update) {
         Object.assign(rows[index], update(data, rows[index], state));
+        await saveCatalogToCloud(state);
         saveDb(state);
-        await cloudAdminSaveCatalog(state).catch(() => {});
         return collection.out ? collection.out(rows[index]) : rows[index];
       }
     }
@@ -617,6 +625,57 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
 }
 
 // ---------- Admin helpers ----------
+
+async function saveCatalogToCloud(state) {
+  try {
+    await cloudAdminSaveCatalog(state);
+  } catch (err) {
+    if (err?.status === 400) throw err;
+  }
+}
+
+async function compressImageFile(file, { maxDim = 720, maxBytes = 65000 } = {}) {
+  if (!String(file?.type || '').startsWith('image/')) {
+    fail(400, 'Please choose an image file (JPG, PNG, or WebP).');
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Could not read that image file.'));
+      el.src = url;
+    });
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) fail(400, 'Image compression is not supported in this browser.');
+
+    const encode = (dim, mime, quality) => {
+      const scale = Math.min(1, dim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      canvas.width = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+      canvas.height = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL(mime, quality);
+    };
+
+    const probe = encode(Math.min(maxDim, 64), 'image/webp', 0.8);
+    const mime = probe.startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
+
+    for (const dim of [maxDim, 520, 380]) {
+      for (const quality of [0.82, 0.68, 0.54, 0.42]) {
+        const out = encode(dim, mime, quality);
+        if (out.length <= maxBytes) return out;
+      }
+    }
+    return encode(320, mime, 0.4);
+  } catch (err) {
+    if (err?.status) throw err;
+    fail(400, err?.message || 'Could not process image file.');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 const ORDER_STATUSES = ['new', 'confirmed', 'baking', 'ready', 'completed', 'cancelled'];
 
@@ -803,7 +862,11 @@ const COLLECTIONS = {
     key: 'gallery_images',
     label: 'Photo',
     order: 'gallery',
-    fields: (d) => ({ caption: str(d.caption), sort_order: toInt(d.sort_order) }),
+    fields: (d) => ({
+      image: str(d.image_url),
+      caption: str(d.caption),
+      sort_order: toInt(d.sort_order),
+    }),
   },
   reviews: {
     key: 'reviews',

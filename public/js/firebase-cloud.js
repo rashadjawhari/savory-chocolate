@@ -345,9 +345,14 @@ export async function cloudSeedIfEmpty(seedState) {
 export async function cloudAdminSaveCatalog(state) {
   if (firestoreBlocked) return false;
   try {
+    const payload = extractCatalogPayload(state);
+    const bytes = new Blob([JSON.stringify(payload)]).size;
+    if (bytes > 950000) {
+      throw Object.assign(new Error('Storage limit reached for uploaded photos. Remove unused photos or use /img/... paths or image URLs.'), { status: 400 });
+    }
     const { db, fsMod } = await getSdk();
     const { doc, setDoc } = fsMod;
-    await setDoc(doc(db, 'site', 'catalog'), extractCatalogPayload(state));
+    await setDoc(doc(db, 'site', 'catalog'), payload);
     return true;
   } catch (err) {
     if (isCloudUnavailableError(err)) {
