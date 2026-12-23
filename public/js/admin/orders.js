@@ -17,7 +17,7 @@ const NEXT_STEP = {
   ready: ['completed', 'Mark completed'],
 };
 const DETAIL_LABELS = {
-  shape: 'Shape', size: 'Size', tiers: 'Tiers', flavor: 'Flavor', filling: 'Filling', frosting: 'Frosting',
+  shape: 'Shape', size: 'Size', tiers: 'Tiers', flavor: 'Flavor', filling: 'Filling', frosting: 'Covering',
   color: 'Color', drip: 'Drip', toppings: 'Toppings', extras: 'Extras', dietary: 'Dietary', message: 'Message',
 };
 
