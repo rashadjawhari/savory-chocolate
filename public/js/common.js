@@ -257,6 +257,7 @@ const I18N = {
     reels_title: '@savory.chocolate Reels',
     reels_follow: 'Follow on Instagram',
     hero_dream_sub: 'Every choice updates the live 3D preview. Drag or touch the cake to look around it.',
+    credit_by: 'Website by',
     cake_eyebrow: 'Custom cakes',
     cake_title: 'Order your cake',
     cake_sub: 'Choose the day, the size and the flavors. Your branch confirms the order with you on WhatsApp.',
@@ -334,6 +335,7 @@ const I18N = {
     reels_title: 'فيديوهات @savory.chocolate',
     reels_follow: 'تابعنا على إنستغرام',
     hero_dream_sub: 'كل خيار يحدّث المعاينة ثلاثية الأبعاد مباشرة. اسحب القالب أو المس الشاشة لتدويره.',
+    credit_by: 'تصميم وتطوير الموقع',
     cake_eyebrow: 'كيك حسب الطلب',
     cake_title: 'اطلب قالب الكيك',
     cake_sub: 'اختر اليوم والحجم والنكهات. يؤكد الفرع طلبك معك عبر واتساب.',
@@ -928,6 +930,7 @@ export function orderConfirmation(order, { name, title, shopName, links = '', re
         ${order.whatsapp_url ? `
           <div class="wa-step">
             <span class="wa-step-label">الخطوة الأخيرة</span>
+            ${order.saved === false ? '<p class="wa-unsaved">لم نتمكن من حفظ طلبك على الموقع. لن يصل إلى Savory إلا إذا أرسلت رسالة واتساب.</p>' : ''}
             <p>أرسل طلبك إلى <strong>${esc(to || 'فرعنا')}</strong> عبر واتساب لنتمكن من تأكيده. الرسالة جاهزة بالفعل.</p>
             <a class="btn btn-lg btn-block wa-send" href="${esc(order.whatsapp_url)}" target="_blank" rel="noopener">${WA_SVG} أرسل الطلب عبر واتساب</a>
           </div>` : ''}
@@ -948,6 +951,7 @@ export function orderConfirmation(order, { name, title, shopName, links = '', re
       ${order.whatsapp_url ? `
         <div class="wa-step">
           <span class="wa-step-label">Last step</span>
+          ${order.saved === false ? '<p class="wa-unsaved">We couldn\'t save your order on the website. Savory will only get it if you send the WhatsApp message.</p>' : ''}
           <p>Send your order to <strong>${esc(to || 'us')}</strong> on WhatsApp so we can confirm it. The message is already written for you.</p>
           <a class="btn btn-lg btn-block wa-send" href="${esc(order.whatsapp_url)}" target="_blank" rel="noopener">${WA_SVG} Send order on WhatsApp</a>
         </div>` : ''}
@@ -961,8 +965,12 @@ export function orderConfirmation(order, { name, title, shopName, links = '', re
     </div>`;
 }
 
-// Reserve a popup synchronously inside the submit gesture so browsers don't block WhatsApp after async awaits.
+// Phones go to WhatsApp in the same tab: a second tab opens blank there and can pause the page
+// before the order is sent. Computers get a new tab, so the site stays open.
+const onPhone = () => window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+
 export function prepareWhatsAppWindow() {
+  if (onPhone()) return null;
   try {
     return window.open('', '_blank');
   } catch {
@@ -982,7 +990,7 @@ export function openWhatsApp(url, pendingWin = null) {
     try { pendingWin.focus(); } catch {}
     return;
   }
-  const tab = window.open(url, '_blank');
+  const tab = onPhone() ? null : window.open(url, '_blank');
   if (tab) {
     try { tab.opener = null; } catch {}
     return;

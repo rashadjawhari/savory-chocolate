@@ -5,6 +5,7 @@ import { evaluatePromo, normalizePromoList } from './promo.js';
 // The cake form's steps come from the code, not from saved data, so an old copy in Firestore
 // or in a visitor's browser can't bring back the dropped 3D steps.
 import { CAKE_GROUPS, coveringShowsColors, scaledPrice } from './cake-groups.js';
+import { orderMessage, whatsappLink } from './order-message.js';
 import {
   cloudFetchPublicState,
   cloudLookupPromo,
@@ -126,22 +127,25 @@ function makeCode() {
   return code;
 }
 
-function buildWhatsAppUrl(state, order, itemsSummary, promo = null) {
-  const branchObj = (state.branches || []).find((b) => b.name === order.branch);
-  const rawWa = branchObj?.whatsapp || state.settings?.whatsapp || '+96179167464';
-  const digits = String(rawWa).replace(/\D/g, '');
-  const lines = [
-    `New ${order.type === 'cake' ? 'Custom Cake' : 'Menu'} Order *${order.code}*`,
-    `Customer: ${order.customer_name} (${order.customer_phone})`,
-    `${order.fulfillment === 'delivery' ? `Delivery: ${order.delivery_address}` : `Pickup${order.branch ? ` (${order.branch})` : ''}`} on ${order.pickup_date}${order.pickup_time ? ` at ${order.pickup_time}` : ''}`,
-    '',
-    ...itemsSummary,
-    '',
-    ...(promo?.valid && promo.discountCents > 0 ? [`*Promo ${promo.code} (-${promo.percent}%):* -$${(promo.discountCents / 100).toFixed(2)}`] : []),
-    `Total: $${(order.total_cents / 100).toFixed(2)}`,
-  ];
-  if (order.notes) lines.push(`Notes: ${order.notes}`);
-  return `https://wa.me/${digits}?text=${encodeURIComponent(lines.join('\n'))}`;
+// Saves the order and writes the WhatsApp message, with every detail of the order in it.
+// If saving fails the order still goes out on WhatsApp, and the message tells the shop to keep it.
+export async function finishOrder(state, order, { promo = null, notes = '', photoInChat = false, submit = cloudSubmitOrder } = {}) {
+  const saved = await submit(order);
+  const branch = (state.branches || []).find((b) => b.name === order.branch) || null;
+  let text = orderMessage({
+    type: order.type,
+    order,
+    who: { name: order.customer_name, phone: order.customer_phone, email: order.customer_email },
+    lines: order.items,
+    notes,
+    branch,
+    photoUrl: photoInChat ? 'I will send it here in this chat' : '',
+    currency: state.settings?.currency,
+    promo,
+  });
+  if (!saved) text += '\n\n(This order may not be in the admin list. Please keep this message.)';
+  order.whatsapp_url = whatsappLink(branch?.whatsapp || state.settings?.whatsapp || '+96179167464', text);
+  return { ...order, saved, photo_in_chat: photoInChat };
 }
 
 async function hydrateFromCloud(state) {
@@ -322,11 +326,14 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
       created_at: new Date().toISOString(),
       items: [item],
     };
-    order.whatsapp_url = buildWhatsAppUrl(state, order, [`${qty}x ${item.name} - $${((unitPrice * qty) / 100).toFixed(2)}`], promo);
-    await cloudSubmitOrder(order);
+    // This version has nowhere to keep a customer's photo, so it is sent in the WhatsApp chat.
+    const photo = form instanceof FormData ? form.get('photo') : null;
+    const photoInChat = photo instanceof File && photo.size > 0;
+    if (photoInChat) order.notes = [order.notes, '[Photo: the customer sends it on WhatsApp]'].filter(Boolean).join('\n');
+    const placed = await finishOrder(state, order, { promo, notes: String(data.notes || '').trim(), photoInChat });
     state.orders = [order, ...(state.orders || [])];
     saveDb(state);
-    return order;
+    return placed;
   }
 
   if (method === 'POST' && path === '/api/orders/menu') {
@@ -403,16 +410,10 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
       created_at: new Date().toISOString(),
       items: orderItems,
     };
-    order.whatsapp_url = buildWhatsAppUrl(
-      state,
-      order,
-      orderItems.map((i) => `${i.quantity}x ${i.name} - $${((i.unit_price_cents * i.quantity) / 100).toFixed(2)}`),
-      promo,
-    );
-    await cloudSubmitOrder(order);
+    const placed = await finishOrder(state, order, { promo, notes: String(data.notes || '').trim() });
     state.orders = [order, ...(state.orders || [])];
     saveDb(state);
-    return order;
+    return placed;
   }
 
   // ---------- Admin Endpoints ----------

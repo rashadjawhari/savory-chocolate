@@ -6107,3 +6107,39 @@ html[dir="rtl"] .product-tasting-box {
 /* About: a real cake photo where the 3D cake used to be */
 .story-photo { border-radius: var(--radius-lg); overflow: hidden; aspect-ratio: 4 / 5; background: var(--surface-2); }
 .story-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Savory's photo behind a filling or covering, with the name written on it */
+.choice.has-photo { min-height: 128px; justify-content: flex-end; padding: 12px 14px; border-color: transparent; background: #2b1206; overflow: hidden; isolation: isolate; }
+.choice-photo { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s var(--ease); }
+.choice.has-photo::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgba(28, 11, 2, 0.88) 0%, rgba(28, 11, 2, 0.58) 42%, rgba(28, 11, 2, 0.05) 85%); }
+.choice.has-photo:hover .choice-photo { transform: scale(1.05); }
+.choice.has-photo .name { color: #FFFDF8; font-weight: 700; line-height: 1.2; }
+.choice.has-photo .meta, .choice.has-photo .cost { color: #F3E6D3; }
+.choice.has-photo:has(input:checked) { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--text); }
+
+/* Missing parts of the cake form turn red, with a notice on screen */
+.cake-order-form { --missing: #C62828; }
+.cake-step.is-missing { border-color: var(--missing); box-shadow: 0 0 0 2px var(--missing); }
+.cake-step.is-missing .step-head :is(.n, h2) { color: var(--missing); }
+.is-missing > :is(label, .label) { color: var(--missing) !important; }
+.field.is-missing :is(input:not([type="radio"]), textarea) { border-color: var(--missing); background: #FFF3F2; box-shadow: 0 0 0 1px var(--missing); }
+.field.is-missing .choice, .cake-colors.is-missing .choice { border-color: var(--missing); }
+.missing-note { margin: 6px 0 0; color: var(--missing); font-size: 0.86rem; font-weight: 700; }
+.shake { animation: field-shake 0.45s ease; }
+@keyframes field-shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+.form-notice { position: fixed; z-index: 90; top: calc(var(--header-h) + 14px); inset-inline: 16px; max-width: 460px; margin-inline: auto; padding: 14px 18px; border-radius: 12px; background: #C62828; color: #fff; font-weight: 700; line-height: 1.4; text-align: center; box-shadow: 0 14px 34px rgba(60, 10, 5, 0.35); }
+.form-notice[hidden] { display: none; }
+.photo-reminder { flex-basis: 100%; margin: 0 0 6px; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
+
+/* OmniVora credit in the footers: the studio's wordmark and its address */
+.ov-credit { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; color: #F9F6EE !important; text-decoration: none !important; }
+.ov-credit-label { font-size: 0.86rem; opacity: 0.75; }
+.ov-credit-logo { display: inline-flex; font: 800 1.45rem/1 'Archivo', 'Arial Black', system-ui, sans-serif; font-stretch: 125%; letter-spacing: 0.05em; }
+.ov-credit-logo i { width: 0.2em; height: 0.2em; margin: 0 0 0 0.12em; border-radius: 50%; background: #DE434C; }
+.ov-credit-url { padding-inline-start: 14px; border-inline-start: 1px solid rgba(249, 246, 238, 0.3); font-size: 1rem; font-weight: 600; }
+.ov-credit:hover .ov-credit-url { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 480px) { .ov-credit-label { flex-basis: 100%; } }
+
+/* Shown when the website couldn't save an order, so WhatsApp is the only way it arrives */
+.wa-unsaved { padding: 10px 14px; border-radius: 8px; background: #FFF3F2; border: 1px solid #C62828; color: #C62828; font-weight: 700; }

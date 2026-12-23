@@ -133,52 +133,71 @@ export async function cloudLookupOrderTracking(code) {
   }
 }
 
-export async function cloudSubmitOrder(order) {
-  if (firestoreBlocked) return false;
-  try {
-    const { db, fsMod } = await getSdk();
-    const { doc, writeBatch } = fsMod;
-    const batch = writeBatch(db);
-    const normItems = (order.items || []).map((it) => ({
-      name: String(it.name || ''),
-      unit_price_cents: Math.max(0, Math.round(Number(it.unit_price_cents) || 0)),
-      quantity: Math.max(1, Math.round(Number(it.quantity) || 1)),
-      details: it.details || {},
-    }));
-    const fullDoc = {
-      ...order,
-      id: order.code,
-      delivery_fee_cents: Math.max(0, Math.round(Number(order.delivery_fee_cents) || 0)),
-      discount_cents: Math.max(0, Math.round(Number(order.discount_cents) || 0)),
-      total_cents: Math.max(0, Math.round(Number(order.total_cents) || 0)),
-      items: normItems,
-    };
-    const firstName = String(order.customer_name || '').trim().split(/\s+/)[0] || 'Guest';
-    const trackDoc = {
-      code: order.code,
-      order_code: order.code,
-      type: order.type,
-      status: order.status || 'new',
-      customer_first_name: firstName.slice(0, 60),
-      branch: order.branch || '',
-      fulfillment: order.fulfillment || 'pickup',
-      pickup_date: order.pickup_date || '',
-      pickup_time: order.pickup_time || '',
-      delivery_fee_cents: fullDoc.delivery_fee_cents,
-      total_cents: fullDoc.total_cents,
-      promo_code: order.promo_code || '',
-      discount_cents: fullDoc.discount_cents,
-      items: normItems,
-      created_at: order.created_at || new Date().toISOString(),
-    };
-    batch.set(doc(db, 'orders', order.code), fullDoc);
-    batch.set(doc(db, 'order_tracking', order.code), trackDoc);
-    await batch.commit();
-    return true;
-  } catch (err) {
-    if (isCloudUnavailableError(err)) firestoreBlocked = true;
-    return false;
+const SAVE_TIMEOUT_MS = 8000;
+
+// Saves an order; true only when Firestore confirmed it. It always tries, even if an earlier read failed,
+// and gives up after a few seconds: on a bad connection Firestore would otherwise wait forever.
+export async function cloudSubmitOrder(order, write = writeOrder) {
+  const timedOut = Symbol('timeout');
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let timer;
+    try {
+      const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(timedOut), SAVE_TIMEOUT_MS); });
+      const result = await Promise.race([write(order), timeout]);
+      if (result !== timedOut) return true;
+      console.error(`Order ${order.code}: saving timed out.`);
+      return false; // the first try may still land, so don't send a second copy
+    } catch (err) {
+      console.error(`Order ${order.code}: saving failed (try ${attempt}).`, err);
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  return false;
+}
+
+async function writeOrder({ whatsapp_url: _link, ...order }) { // the link repeats the whole order, so it isn't stored
+  const { db, fsMod } = await getSdk();
+  const { doc, writeBatch } = fsMod;
+  const batch = writeBatch(db);
+  const normItems = (order.items || []).map((it) => ({
+    name: String(it.name || ''),
+    unit_price_cents: Math.max(0, Math.round(Number(it.unit_price_cents) || 0)),
+    quantity: Math.max(1, Math.round(Number(it.quantity) || 1)),
+    details: it.details || {},
+  }));
+  // The database refuses the whole order over a badly typed email, which is optional; the WhatsApp message keeps it.
+  const email = String(order.customer_email || '');
+  const fullDoc = {
+    ...order,
+    customer_email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : '',
+    id: order.code,
+    delivery_fee_cents: Math.max(0, Math.round(Number(order.delivery_fee_cents) || 0)),
+    discount_cents: Math.max(0, Math.round(Number(order.discount_cents) || 0)),
+    total_cents: Math.max(0, Math.round(Number(order.total_cents) || 0)),
+    items: normItems,
+  };
+  const firstName = String(order.customer_name || '').trim().split(/\s+/)[0] || 'Guest';
+  const trackDoc = {
+    code: order.code,
+    order_code: order.code,
+    type: order.type,
+    status: order.status || 'new',
+    customer_first_name: firstName.slice(0, 60),
+    branch: order.branch || '',
+    fulfillment: order.fulfillment || 'pickup',
+    pickup_date: order.pickup_date || '',
+    pickup_time: order.pickup_time || '',
+    delivery_fee_cents: fullDoc.delivery_fee_cents,
+    total_cents: fullDoc.total_cents,
+    promo_code: order.promo_code || '',
+    discount_cents: fullDoc.discount_cents,
+    items: normItems,
+    created_at: order.created_at || new Date().toISOString(),
+  };
+  batch.set(doc(db, 'orders', order.code), fullDoc);
+  batch.set(doc(db, 'order_tracking', order.code), trackDoc);
+  await batch.commit();
 }
 
 export async function cloudSubmitMessage(msg) {

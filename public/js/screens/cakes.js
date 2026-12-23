@@ -6,6 +6,7 @@ import {
   saveCustomerPrefs, restoreCustomerPrefs,
 } from '/js/common.js';
 import { coveringShowsColors, scaledPrice } from '/js/cake-groups.js';
+import { cakePhoto } from '/js/cake-photos.js';
 import { confetti } from '/js/confetti.js';
 
 const FORM_GROUPS = ['size', 'filling', 'frosting', 'color'];
@@ -48,8 +49,14 @@ const T = {
     submit: 'Place cake order',
     photoType: 'Please choose a photo (JPG, PNG or HEIC).',
     photoSize: 'That photo is over 8 MB. Please choose a smaller one.',
-    pick: (what) => `Please choose ${what}.`,
-    what: { size: 'how many people', filling: 'a filling', frosting: 'a covering', color: 'a color' },
+    incomplete: 'Please complete your order',
+    needed: 'Required',
+    range: (from, to) => `Choose a day from ${from} to ${to}`,
+    fields: {
+      date: 'Date', time: 'Time', branch: 'Branch', address: 'Delivery address', size: 'Number of people',
+      filling: 'Filling', frosting: 'Covering', color: 'Color', name: 'Full name', phone: 'Phone',
+    },
+    photoReminder: 'Remember to send your photo in the WhatsApp chat too. It can\'t be attached automatically.',
     track: 'Track your order',
     another: 'Order another cake',
   },
@@ -65,8 +72,14 @@ const T = {
     submit: 'أرسل طلب الكيك',
     photoType: 'يرجى اختيار صورة (JPG أو PNG أو HEIC).',
     photoSize: 'حجم الصورة أكبر من 8 ميغابايت. يرجى اختيار صورة أصغر.',
-    pick: (what) => `يرجى اختيار ${what}.`,
-    what: { size: 'عدد الأشخاص', filling: 'الحشوة', frosting: 'الغلاف', color: 'اللون' },
+    incomplete: 'يرجى إكمال الطلب',
+    needed: 'مطلوب',
+    range: (from, to) => `اختر يوماً من ${from} إلى ${to}`,
+    fields: {
+      date: 'التاريخ', time: 'الوقت', branch: 'الفرع', address: 'عنوان التوصيل', size: 'عدد الأشخاص',
+      filling: 'الحشوة', frosting: 'الغلاف', color: 'اللون', name: 'الاسم الكامل', phone: 'رقم الهاتف',
+    },
+    photoReminder: 'لا تنسَ إرسال صورتك في محادثة واتساب أيضاً، فلا يمكن إرفاقها تلقائياً.',
     track: 'تتبّع طلبك',
     another: 'اطلب قالباً آخر',
   },
@@ -114,8 +127,10 @@ function renderChoice(o, index) {
       </label>`;
   }
   const notice = o.type === 'size' && o.lead_days ? t().notice(o.lead_days) : '';
+  const photo = cakePhoto(o);
   return `
-    <label class="choice${o.type === 'size' ? ' people' : ''}">${input}
+    <label class="choice${o.type === 'size' ? ' people' : ''}${photo ? ' has-photo' : ''}">${input}
+      ${photo ? `<img class="choice-photo" src="${photo}" alt="" loading="lazy" decoding="async">` : ''}
       <span class="name">${esc(optionName(o))}</span>
       ${o.description ? `<span class="meta">${esc(tr(o.description))}</span>` : ''}
       ${notice ? `<span class="meta">${esc(notice)}</span>` : ''}
@@ -195,18 +210,18 @@ function update() {
   document.getElementById('fee-rows').innerHTML = fee
     ? `<div class="sum-row"><span>${esc(t().delivery)}</span><span dir="ltr">${money(fee)}</span></div>` : '';
   document.getElementById('total').textContent = size ? money(subtotal + fee) : '—';
+  if (showMissing) markMissing(missingFields());
 }
 
+let showMissing = false; // turned on by the first try to order
 let fulfillment = () => 'pickup';
+let branchOf = () => null;
 fulfillment = setupFulfillment(form, settings, update);
-const branchOf = await setupBranches(form);
+branchOf = await setupBranches(form);
 restoreCustomerPrefs(form);
 
-form.addEventListener('change', (e) => {
-  if (FORM_GROUPS.includes(e.target.name)) errorBox.hidden = true;
-  update();
-});
-messageInput.addEventListener('input', update);
+form.addEventListener('change', update);
+form.addEventListener('input', update);
 window.addEventListener('savory:langchange', () => {
   renderGroups();
   update();
@@ -222,14 +237,16 @@ let photoFile = null;
 // Some phones report no type for HEIC photos, so the file name counts too.
 const isImage = (file) => file.type.startsWith('image/') || /\.(heic|heif|jpe?g|png|webp)$/i.test(file.name);
 
+// Has its own place, so the form's "missing" messages can't wipe it.
+const photoError = document.getElementById('photo-error');
 function rejectPhoto(message) {
-  errorBox.textContent = message;
-  errorBox.hidden = false;
+  photoError.textContent = message;
+  photoError.hidden = false;
   photoInput.value = ''; // the photo already chosen, if any, stays
 }
 
 function setPhoto(file) {
-  errorBox.hidden = true;
+  photoError.hidden = true;
   if (file && !isImage(file)) return rejectPhoto(t().photoType);
   if (file && file.size > MAX_PHOTO) return rejectPhoto(t().photoSize);
   photoFile = file || null;
@@ -255,33 +272,74 @@ photoDrop.addEventListener('drop', (e) => {
 
 // ---------- send ----------
 
-// Names the first missing choice in words, since a hidden radio can't show the browser's own bubble.
-function missingChoice() {
+// Everything still missing, top to bottom, with the part of the form to turn red for each.
+function missingFields() {
+  const list = [];
+  const need = (key, box, message = t().needed) => list.push({ key, box, message });
+  const field = (el) => el.closest('.field');
+  const { pickup_date: date, pickup_time: time, delivery_address: address, customer_name: name, customer_phone: phone } = form;
+  const branchField = form.querySelector('[data-branch-field]');
+
+  if (!date.value) need('date', field(date));
+  else if (date.value < date.min || date.value > date.max) need('date', field(date), t().range(friendlyDate(date.min), friendlyDate(date.max)));
+  if (!time.value) need('time', field(time));
+  if (!branchField.hidden && !branchOf()) need('branch', branchField);
+  if (fulfillment() === 'delivery' && !address.value.trim()) need('address', field(address));
   for (const key of FORM_GROUPS) {
-    if (!byKey[key]) continue;
-    if (key === 'color' && colorWrap.hidden) continue;
-    if (!selected(key)) return key;
+    if (!byKey[key] || selected(key) || (key === 'color' && colorWrap.hidden)) continue;
+    need(key, key === 'color' ? colorWrap : form.querySelector(`[data-group="${key}"]`).closest('.cake-step'));
   }
-  return '';
+  if (!name.value.trim()) need('name', field(name));
+  if (!phone.value.trim()) need('phone', field(phone));
+  return list;
+}
+
+const missingText = (list) => `${t().incomplete}: ${list.map((m) => t().fields[m.key]).join(isAr() ? '، ' : ', ')}`;
+
+function markMissing(list) {
+  form.querySelectorAll('.is-missing').forEach((el) => el.classList.remove('is-missing'));
+  form.querySelectorAll('.missing-note:not(#photo-error)').forEach((el) => el.remove());
+  form.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
+  for (const { box, message } of list) {
+    box.classList.add('is-missing');
+    box.querySelectorAll('input:not([type="file"]), textarea').forEach((el) => el.setAttribute('aria-invalid', 'true'));
+    const note = document.createElement('p');
+    note.className = 'missing-note';
+    note.textContent = message;
+    box.append(note);
+  }
+  errorBox.textContent = list.length ? missingText(list) : '';
+  errorBox.hidden = !list.length;
+}
+
+// Buzz (Android; iPhones don't let websites vibrate), a notice on screen, a shake, and a jump to the first gap.
+const notice = document.getElementById('form-notice');
+let noticeTimer = 0;
+function alertMissing(list) {
+  try { navigator.vibrate?.([90, 60, 90]); } catch { /* not allowed here */ }
+  notice.textContent = missingText(list);
+  notice.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { notice.hidden = true; }, 6000);
+  for (const { box } of list) {
+    box.classList.remove('shake');
+    void box.offsetWidth; // restarts the animation on every try
+    box.classList.add('shake');
+  }
+  list[0].box.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  errorBox.hidden = true;
-  // Top to bottom: the day, time and branch come first on the form, so they're checked first.
-  const firstWhen = [...document.getElementById('step-when').querySelectorAll('input, textarea')].find((el) => !el.checkValidity());
-  if (firstWhen) {
-    firstWhen.reportValidity();
+  if (submitBtn.disabled) return;
+  showMissing = true;
+  const missing = missingFields();
+  markMissing(missing);
+  if (missing.length) {
+    alertMissing(missing);
     return;
   }
-  const missing = missingChoice();
-  if (missing) {
-    errorBox.textContent = t().pick(t().what[missing]);
-    errorBox.hidden = false;
-    form.querySelector(`[data-group="${missing}"]`).closest('.cake-step')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return;
-  }
-  if (!form.reportValidity()) return;
+  notice.hidden = true;
 
   const data = Object.fromEntries(new FormData(form));
   for (const key of FORM_GROUPS) {
@@ -306,6 +364,7 @@ form.addEventListener('submit', async (event) => {
     openWhatsApp(order.whatsapp_url, waWin);
   } catch (err) {
     if (waWin && !waWin.closed) waWin.close();
+    showMissing = false;
     errorBox.textContent = err.message;
     errorBox.hidden = false;
     submitBtn.disabled = false;
@@ -320,7 +379,7 @@ function showConfirmation(order, name) {
     title: 'your cake is ordered!', // orderConfirmation shows its own Arabic for this
     shopName: settings.shop_name,
     recentMeta: { type: 'cake', total_cents: order.total_cents },
-    links: `<a class="btn btn-gold" href="/track?code=${encodeURIComponent(order.order_code)}">${esc(t().track)}</a>`
+    links: `${order.photo_in_chat ? `<p class="photo-reminder">${esc(t().photoReminder)}</p>` : ''}<a class="btn btn-gold" href="/track?code=${encodeURIComponent(order.order_code)}">${esc(t().track)}</a>`
       + `<a class="btn btn-outline" href="/cakes">${esc(t().another)}</a>`,
   });
   window.scrollTo({ top: 0, behavior: 'smooth' });

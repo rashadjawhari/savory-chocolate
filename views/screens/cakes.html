@@ -32,7 +32,7 @@
             </div>
             <div class="field">
               <label for="pickup_time" data-when-label="time">Pickup time</label>
-              <input type="time" id="pickup_time" name="pickup_time" step="900" required>
+              <input type="time" id="pickup_time" name="pickup_time" required>
             </div>
           </div>
           <div class="cake-where">
@@ -101,6 +101,7 @@
               <span class="muted small" id="photo-name"></span>
               <button type="button" class="btn btn-ghost btn-sm" id="photo-remove" data-i18n="cake_photo_remove">Remove photo</button>
             </div>
+            <p class="missing-note" id="photo-error" role="alert" hidden></p>
             <span class="hint" data-i18n="cake_photo_hint">JPG, PNG or HEIC, up to 8 MB.</span>
           </div>
           <div class="field">
@@ -132,6 +133,8 @@
       </form>
     </div>
   </main>
+
+  <div class="form-notice" id="form-notice" role="alert" hidden></div>
 
   {{> footer}}
   <script type="module" src="/js/screens/cakes.js"></script>
