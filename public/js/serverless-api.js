@@ -6,6 +6,7 @@ import { evaluatePromo, normalizePromoList } from './promo.js';
 // or in a visitor's browser can't bring back the dropped 3D steps.
 import { CAKE_GROUPS, coveringShowsColors, scaledPrice } from './cake-groups.js';
 import { orderMessage, whatsappLink } from './order-message.js';
+import { shownNumber } from './order-number.js';
 import {
   cloudFetchPublicState,
   cloudLookupPromo,
@@ -127,7 +128,7 @@ function makeCode() {
   return code;
 }
 
-// Saves the order and writes the WhatsApp message, with every detail of the order in it.
+// Saves the order (which gives it its number) and writes the WhatsApp message, with every detail of the order in it.
 // If saving fails the order still goes out on WhatsApp, and the message tells the shop to keep it.
 export async function finishOrder(state, order, { promo = null, notes = '', photoInChat = false, submit = cloudSubmitOrder } = {}) {
   const saved = await submit(order);
@@ -247,6 +248,7 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
       || 'Guest';
     return {
       code: order.code,
+      order_code: shownNumber(order),
       type: order.type,
       status: order.status,
       customer_first_name: firstName,
@@ -307,7 +309,7 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
     const order = {
       id: Date.now(),
       code,
-      order_code: code,
+      order_code: code, // replaced by the branch's next number when the order is saved
       type: 'cake',
       status: 'new',
       customer_name: String(data.customer_name || '').trim(),
@@ -391,7 +393,7 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
     const order = {
       id: Date.now(),
       code,
-      order_code: code,
+      order_code: code, // replaced by the branch's next number when the order is saved
       type: 'menu',
       status: 'new',
       customer_name: String(data.customer_name || '').trim(),

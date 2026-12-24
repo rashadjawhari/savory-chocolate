@@ -2,6 +2,8 @@ import { $, esc, money, isoDate, friendlyTime, parseUtcDate, adminApi, toast, er
 import { playKitchenChime, toggleSound, isSoundEnabled, setSoundEnabled } from '/js/audio.js';
 import { parsePromoCodes } from '/js/promo.js';
 import { buildPriceIndex, checkOrderPrice } from './price-check.js';
+import { DETAIL_LABELS, receiptHtml } from './receipt.js';
+import { shownNumber } from '/js/order-number.js';
 
 const FILTERS = [
   ['active', 'Active'], ['new', 'New'], ['confirmed', 'Confirmed'], ['baking', 'In kitchen'], ['ready', 'Ready'],
@@ -15,10 +17,6 @@ const NEXT_STEP = {
   confirmed: ['baking', 'Start baking'],
   baking: ['ready', 'Mark ready'],
   ready: ['completed', 'Mark completed'],
-};
-const DETAIL_LABELS = {
-  shape: 'Shape', size: 'Size', tiers: 'Tiers', flavor: 'Flavor', filling: 'Filling', frosting: 'Covering',
-  color: 'Color', drip: 'Drip', toppings: 'Toppings', extras: 'Extras', dietary: 'Dietary', message: 'Message',
 };
 
 let filter = 'active';
@@ -93,7 +91,7 @@ export async function load() {
   let orders = branchFilter ? data.orders.filter((o) => o.branch === branchFilter) : data.orders;
   if (orderSearch) {
     orders = orders.filter((o) => {
-      const hay = `${o.code} ${o.customer_name} ${o.customer_phone} ${o.branch || ''} ${(o.items || []).map((i) => i.name).join(' ')}`.toLowerCase();
+      const hay = `${o.order_code || ''} ${o.code} ${o.customer_name} ${o.customer_phone} ${o.branch || ''} ${(o.items || []).map((i) => i.name).join(' ')}`.toLowerCase();
       return hay.includes(orderSearch);
     });
   }
@@ -140,81 +138,26 @@ function buildCustomerWhatsAppHref(o) {
   const firstName = String(o.customer_name || '').trim().split(/\s+/)[0] || 'there';
   const siteBase = (o.type === 'menu' ? document.body.dataset.menuUrl : document.body.dataset.cakesUrl) || location.origin;
   const trackUrl = `${siteBase.replace(/\/$/, '')}/track?code=${encodeURIComponent(o.code)}`;
+  const number = shownNumber(o);
   const statusMsg = {
-    new: `Hi ${firstName}! Thank you for your SAVORY order (${o.code}). We have received it and will confirm shortly.`,
-    confirmed: `Hi ${firstName}! Your SAVORY order (${o.code}) is confirmed for ${o.pickup_date} at ${friendlyTime(o.pickup_time)}. Track live: ${trackUrl}`,
-    baking: `Hi ${firstName}! Great news — our pastry chefs are preparing your SAVORY order (${o.code}) in the kitchen right now! Track live: ${trackUrl}`,
+    new: `Hi ${firstName}! Thank you for your SAVORY order (${number}). We have received it and will confirm shortly. Track live: ${trackUrl}`,
+    confirmed: `Hi ${firstName}! Your SAVORY order (${number}) is confirmed for ${o.pickup_date} at ${friendlyTime(o.pickup_time)}. Track live: ${trackUrl}`,
+    baking: `Hi ${firstName}! Great news — our pastry chefs are preparing your SAVORY order (${number}) in the kitchen right now! Track live: ${trackUrl}`,
     ready: o.fulfillment === 'delivery'
-      ? `Hi ${firstName}! Your SAVORY order (${o.code}) is freshly boxed and ready for delivery! Total due: ${money(o.total_cents)}.`
-      : `Hi ${firstName}! Your SAVORY order (${o.code}) is ready for pickup${o.branch ? ` at our ${o.branch} branch` : ''}! Total due: ${money(o.total_cents)}.`,
-    completed: `Hi ${firstName}! Thank you for celebrating with SAVORY (${o.code}). We hope you love every bite!`,
-  }[o.status] || `Hi ${firstName}! Regarding your SAVORY order (${o.code}):`;
+      ? `Hi ${firstName}! Your SAVORY order (${number}) is freshly boxed and ready for delivery! Total due: ${money(o.total_cents)}. Track live: ${trackUrl}`
+      : `Hi ${firstName}! Your SAVORY order (${number}) is ready for pickup${o.branch ? ` at our ${o.branch} branch` : ''}! Total due: ${money(o.total_cents)}. Track live: ${trackUrl}`,
+    completed: `Hi ${firstName}! Thank you for celebrating with SAVORY (${number}). We hope you love every bite!`,
+  }[o.status] || `Hi ${firstName}! Regarding your SAVORY order (${number}):`;
   return `https://wa.me/${cleanDigits}?text=${encodeURIComponent(statusMsg)}`;
 }
 
 function printKitchenSheet(o) {
-  const delivery = o.fulfillment === 'delivery';
-  const [y, m, d] = o.pickup_date.split('-').map(Number);
-  const day = new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-  const win = window.open('', '_blank', 'width=720,height=860');
-  if (!win) return;
-  const itemsHtml = o.items.map((i) => {
-    const details = Object.entries(i.details || {}).filter(([, v]) => v);
-    return `
-      <div class="ticket-item">
-        <div class="ticket-line"><strong>${i.quantity} × ${esc(i.name)}</strong><span>${money(i.unit_price_cents * i.quantity)}</span></div>
-        ${details.length ? `<table class="ticket-specs">${details.map(([k, v]) => `
-          <tr><th>${esc(DETAIL_LABELS[k] || k)}</th><td>${k === 'message' ? `“${esc(v)}”` : esc(v)}</td></tr>`).join('')}</table>` : ''}
-      </div>`;
-  }).join('');
-
-  win.document.write(`<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Kitchen Prep Sheet · ${esc(o.code)}</title>
-  <style>
-    body { font-family: 'Cabin', system-ui, -apple-system, sans-serif; color: #2b1205; background: #fff; margin: 24px; line-height: 1.45; }
-    .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #4C2007; padding-bottom: 14px; margin-bottom: 18px; }
-    h1 { margin: 0; font-size: 26px; letter-spacing: 0.08em; color: #4C2007; }
-    .code { font-family: monospace; font-size: 24px; font-weight: 800; border: 2px solid #4C2007; padding: 4px 12px; border-radius: 6px; }
-    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; background: #F9F6EE; padding: 14px 18px; border-radius: 8px; margin-bottom: 18px; }
-    .meta strong { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: #6E462C; }
-    .ticket-item { border: 1px solid #d8cfa8; border-radius: 8px; padding: 14px; margin-bottom: 12px; }
-    .ticket-line { display: flex; justify-content: space-between; font-size: 17px; margin-bottom: 8px; }
-    .ticket-specs { width: 100%; border-collapse: collapse; font-size: 14px; }
-    .ticket-specs th, .ticket-specs td { text-align: left; padding: 5px 8px; border-top: 1px solid #eee7c8; }
-    .ticket-specs th { width: 32%; color: #6E462C; font-weight: 600; }
-    .notes { background: #fff4e5; border-left: 4px solid #b5541a; padding: 10px 14px; margin-top: 14px; }
-    .foot { display: flex; justify-content: space-between; border-top: 2px solid #4C2007; padding-top: 12px; margin-top: 18px; font-size: 18px; font-weight: 700; }
-    @media print { .no-print { display: none; } body { margin: 0; } }
-  </style>
-</head>
-<body>
-  <div class="head">
-    <div>
-      <h1>SAVORY · KITCHEN PREP SHEET</h1>
-      <div>${o.type === 'cake' ? 'Custom Cake Order' : 'Patisserie Menu Order'}${o.branch ? ` · ${esc(o.branch)} Branch` : ''}</div>
-    </div>
-    <div class="code">${esc(o.code)}</div>
-  </div>
-  <div class="meta">
-    <div><strong>${delivery ? 'Delivery schedule' : 'Pickup schedule'}</strong>${esc(day)}${friendlyTime(o.pickup_time) ? ` at ${esc(friendlyTime(o.pickup_time))}` : ''}</div>
-    <div><strong>Customer</strong>${esc(o.customer_name)} · ${esc(o.customer_phone)}</div>
-    ${delivery ? `<div style="grid-column: 1 / -1"><strong>Delivery address</strong>${esc(o.delivery_address)}</div>` : ''}
-  </div>
-  ${itemsHtml}
-  ${o.notes ? `<div class="notes"><strong>Special / Allergy Notes:</strong> ${esc(o.notes)}</div>` : ''}
-  <div class="foot">
-    <span>Status: ${esc(STATUS_LABELS[o.status] || o.status)}</span>
-    <span>Total Due: ${money(o.total_cents)}</span>
-  </div>
-  <p class="no-print" style="margin-top:20px;text-align:right">
-    <button onclick="window.print()" style="padding:8px 18px;font-weight:700;background:#4C2007;color:#F9F6EE;border:0;border-radius:6px;cursor:pointer">Print Sheet</button>
-  </p>
-  <script>setTimeout(() => window.print(), 250);</script>
-</body>
-</html>`);
+  const win = window.open('', '_blank', 'width=460,height=700');
+  if (!win) {
+    toast('Please allow pop-ups in your browser to print the prep sheet.', true);
+    return;
+  }
+  win.document.write(receiptHtml(o, { esc, money, friendlyTime }));
   win.document.close();
 }
 
@@ -259,7 +202,7 @@ function printInvoice(o) {
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Invoice · ${esc(o.code)}</title>
+  <title>Invoice · ${esc(shownNumber(o))}</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Cabin', system-ui, -apple-system, sans-serif; color: #2b1205; background: #fff; margin: 32px auto; max-width: 720px; padding: 0 20px; line-height: 1.5; }
@@ -302,7 +245,7 @@ function printInvoice(o) {
     </div>
     <div class="inv-meta">
       <div class="inv-badge">Invoice</div>
-      <div class="inv-num">#${esc(o.code)}</div>
+      <div class="inv-num">#${esc(shownNumber(o))}</div>
       <div class="inv-date">Issued ${esc(issuedDate)}</div>
     </div>
   </div>
@@ -411,7 +354,7 @@ function orderCard(o) {
     <article class="card order-card st-${o.status}">
       <div class="order-top">
         <div class="ids">
-          <span class="order-code-sm">${esc(o.code)}</span>
+          <span class="order-code-sm" title="Tracking code ${esc(o.code)}">${esc(shownNumber(o))}</span>
           ${o.type === 'cake' ? '<span class="pill cake"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M2 21h20"/><path d="M7 8v3M12 8v3M17 8v3"/></svg>Custom cake</span>' : '<span class="pill">Menu order</span>'}
           ${o.branch ? `<span class="pill branch"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:3px"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>${esc(o.branch)}</span>` : ''}
           ${delivery ? '<span class="pill delivery"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Delivery</span>' : '<span class="pill">Pickup</span>'}

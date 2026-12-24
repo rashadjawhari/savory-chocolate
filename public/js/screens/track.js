@@ -1,5 +1,6 @@
 import { api, esc, money, friendlyDate, getRecentOrders, rememberOrderCode, tr, isAr } from '/js/common.js';
 import { TRACK_STAGE_AR } from '/js/i18n-ar.js';
+import { shownNumber } from '/js/order-number.js';
 
 const STAGES = [
   { key: 'new', label: 'Order received', desc: 'Your order is in our queue and awaiting confirmation from the branch.' },
@@ -21,9 +22,12 @@ function friendlyTime(hhmm) {
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-async function lookup(code, { quiet = false } = {}) {
-  const clean = String(code || '').trim().toUpperCase();
-  if (!clean) return;
+// A number like ALEY.7 is easy to guess, so it only opens on the device that placed the order.
+// Everywhere else the order opens from its tracking link, which holds the random code.
+async function lookup(typed, { quiet = false } = {}) {
+  const text = String(typed || '').trim().toUpperCase();
+  if (!text) return;
+  const clean = getRecentOrders().find((o) => o.order_code === text)?.code || text;
   if (!quiet) errorBox.hidden = true;
   try {
     const order = await api(`/api/orders/track/${encodeURIComponent(clean)}`);
@@ -31,13 +35,20 @@ async function lookup(code, { quiet = false } = {}) {
     const url = new URL(location.href);
     url.searchParams.set('code', order.code);
     history.replaceState(null, '', url);
+    if (!quiet) input.value = shownNumber(order);
   } catch (err) {
     if (!quiet) {
       resultCard.hidden = true;
-      errorBox.textContent = err.message;
+      errorBox.textContent = err.status === 404 && /^[A-Z0-9]+\.\d+$/.test(clean) ? numberOnlyMessage() : err.message;
       errorBox.hidden = false;
     }
   }
+}
+
+function numberOnlyMessage() {
+  return isAr()
+    ? 'لحماية خصوصيتك، يفتح رقم الطلب فقط على الجهاز الذي طلبت منه. اطلب من الفرع عبر واتساب رابط التتبّع.'
+    : 'For your privacy, an order number only opens on the device you ordered from. Ask the branch on WhatsApp for your tracking link.';
 }
 
 function renderRecentOrders(activeCode = '') {
@@ -54,7 +65,7 @@ function renderRecentOrders(activeCode = '') {
     <div class="recent-orders-pills">
       ${list.map((o) => `
         <button type="button" class="recent-order-chip ${o.code === activeCode ? 'active' : ''}" data-recent-code="${esc(o.code)}">
-          <strong>${esc(o.code)}</strong>
+          <strong>${esc(shownNumber(o))}</strong>
         </button>`).join('')}
     </div>`;
 }
@@ -63,7 +74,6 @@ document.getElementById('recent-orders')?.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-recent-code]');
   if (!btn) return;
   const code = btn.dataset.recentCode;
-  input.value = code;
   clearInterval(pollTimer);
   lookup(code);
   pollTimer = setInterval(() => lookup(code, { quiet: true }), 20000);
@@ -74,10 +84,10 @@ let lastTrackedOrder = null;
 function renderOrder(order) {
   lastTrackedOrder = order;
   const ar = isAr();
-  rememberOrderCode(order.code, order.type === 'cake' ? 'Custom Cake' : 'Menu Order');
+  rememberOrderCode(order.code, order.type === 'cake' ? 'Custom Cake' : 'Menu Order', { order_code: shownNumber(order) });
   renderRecentOrders(order.code);
   resultCard.hidden = false;
-  document.getElementById('t-code').textContent = order.code;
+  document.getElementById('t-code').textContent = shownNumber(order);
   document.getElementById('t-type').textContent = order.type === 'cake'
     ? (ar ? 'طلب كيك حسب الطلب' : 'Custom Cake Order')
     : (ar ? 'طلب من قائمة سافوري' : 'Patisserie Menu Order');
@@ -169,13 +179,14 @@ const pathMatch = location.pathname.match(/^\/track\/([^/]+)$/);
 const initialCode = pathMatch?.[1] || new URLSearchParams(location.search).get('code');
 renderRecentOrders(initialCode ? decodeURIComponent(initialCode).toUpperCase() : '');
 if (initialCode) {
-  input.value = decodeURIComponent(initialCode).toUpperCase();
-  lookup(input.value);
-  pollTimer = setInterval(() => lookup(input.value, { quiet: true }), 20000);
+  const code = decodeURIComponent(initialCode).toUpperCase();
+  input.value = code;
+  lookup(code);
+  pollTimer = setInterval(() => lookup(code, { quiet: true }), 20000);
 } else {
   const latest = getRecentOrders()[0];
   if (latest?.code) {
-    input.value = latest.code;
+    input.value = shownNumber(latest);
     lookup(latest.code, { quiet: true });
   }
 }

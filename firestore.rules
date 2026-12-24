@@ -34,12 +34,21 @@ rules_version = '2';
 //   Required fields: code (== {code}), status ('new' on create), type ('menu' | 'cake'),
 //                    customer_name (1..120), customer_phone (1..40),
 //                    total_cents (int 0..100000000), items (list 1..100).
+//   order_code is the number people see (ALEY.7); older orders repeat the code there.
 //   Optional fields: id, order_code, customer_first_name, customer_email, pickup_date,
 //                    pickup_time, fulfillment, delivery_address, delivery_fee_cents,
 //                    branch, notes, subtotal_cents, promo_code, promo_percent,
 //                    discount_cents, currency, whatsapp_url, reference_image,
 //                    created_at, createdAt, updated_at, updatedAt.
 //   Immutable on update: code, type, created_at, createdAt.
+//
+// Collection: order_counters/{branch}
+//   Last order number given out by each branch, e.g. order_counters/ALEY = { last: 7 }. Exact `get` public.
+//   It only moves up by one, in the same write as the new order that takes the number.
+//
+// Collection: order_numbers/{number}
+//   Which order took each number, e.g. order_numbers/ALEY.7 = { code: 'SAV-…' }. It holds the code that opens
+//   the public tracking page, so only admins can read it. Created once, together with the order and the counter.
 //
 // Collection: order_tracking/{code}
 //   Public non-PII live order tracker mirror (exact `get` public; `list`/update/delete admin-only).
@@ -269,6 +278,34 @@ service cloud.firestore {
         && isOptionalTimestampOrIsoString(data, 'updatedAt');
     }
 
+    // A counter may only move when its next number is taken in the same write…
+    function isCounterForNewNumber(data, branch) {
+      let number = branch + '.' + string(data.last);
+      return branch.matches('^[A-Z0-9]{1,14}$')
+        && data.keys().hasOnly(['last'])
+        && data.last is int
+        && !exists(/databases/$(database)/documents/order_numbers/$(number))
+        && existsAfter(/databases/$(database)/documents/order_numbers/$(number));
+    }
+
+    // …and a number may only be taken by an order created in the same write, carrying that number.
+    function isNumberForNewOrder(data, number) {
+      let parts = number.split('[.]');
+      return number.matches('^[A-Z0-9]{1,14}[.][1-9][0-9]{0,8}$')
+        && data.keys().hasOnly(['code'])
+        && isValidOrderCode(data.code)
+        && !exists(/databases/$(database)/documents/orders/$(data.code))
+        && getAfter(/databases/$(database)/documents/orders/$(data.code)).data.order_code == number
+        && string(getAfter(/databases/$(database)/documents/order_counters/$(parts[0])).data.last) == parts[1];
+    }
+
+    // An order shows its own code, or a number taken for it in the same write; never another order's number.
+    function hasOwnOrderCode(data, code) {
+      return !('order_code' in data)
+        || data.order_code == code
+        || getAfter(/databases/$(database)/documents/order_numbers/$(data.order_code)).data.code == code;
+    }
+
     function hasNoTrackingPii(data) {
       return !('customer_phone' in data)
         && !('customer_email' in data)
@@ -379,7 +416,8 @@ service cloud.firestore {
     // 5. Full customer orders (contains PII): public `create` validated strictly;
     //    all reads, updates, and deletes restricted to admins.
     match /orders/{code} {
-      allow create: if isValidOrder(request.resource.data, code, true);
+      allow create: if isValidOrder(request.resource.data, code, true)
+        && hasOwnOrderCode(request.resource.data, code);
       allow read, delete: if isAdmin();
       allow update: if isAdmin()
         && isValidOrder(request.resource.data, code, false)
@@ -387,6 +425,20 @@ service cloud.firestore {
         && request.resource.data.type == resource.data.type
         && isImmutableIfPresent('created_at')
         && isImmutableIfPresent('createdAt');
+    }
+
+    // Order numbers: each branch counts up on its own.
+    match /order_counters/{branch} {
+      allow get: if true;
+      allow list, delete: if isAdmin();
+      allow create: if request.resource.data.last == 1
+        && isCounterForNewNumber(request.resource.data, branch);
+      allow update: if request.resource.data.last == resource.data.last + 1
+        && isCounterForNewNumber(request.resource.data, branch);
+    }
+    match /order_numbers/{number} {
+      allow create: if isNumberForNewOrder(request.resource.data, number);
+      allow read, delete: if isAdmin();
     }
 
     // 6. Public non-PII live order tracker mirror: exact `get` allowed without PII exposure;

@@ -2,6 +2,7 @@
 // Turns a placed order into a WhatsApp message for the shop. The customer's phone opens WhatsApp
 // with this text ready to send to the chosen branch (wa.me click-to-chat links can't send by themselves).
 import { CAKE_GROUPS } from './cake-groups.js';
+import { shownNumber } from './order-number.js';
 
 const LABELS = { ...Object.fromEntries(CAKE_GROUPS.map((g) => [g.key, g.label])), message: 'Message on cake' };
 
@@ -29,7 +30,7 @@ export function orderMessage({ type, order, who, lines, notes, branch, photoUrl,
   }
   const delivery = order.fulfillment === 'delivery';
 
-  const out = [`*New ${type === 'cake' ? 'cake' : 'menu'} order* · ${order.code}`];
+  const out = [`*New ${type === 'cake' ? 'cake' : 'menu'} order* · ${shownNumber(order)}`];
   if (branch) out.push(`Branch: ${branch.name}`);
   out.push('', '*Customer*', `Name: ${who.name}`, `Phone: ${who.phone}`);
   if (who.email) out.push(`Email: ${who.email}`);

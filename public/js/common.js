@@ -3,6 +3,7 @@
 
 import { serverlessApi } from '/js/serverless-api.js';
 import { tr, isAr } from '/js/i18n-ar.js';
+import { shownNumber } from '/js/order-number.js';
 
 export { tr, isAr };
 
@@ -900,7 +901,7 @@ function syncHeaderOrderPill() {
     ? `/track?site=menu&code=${encodeURIComponent(recent.code)}`
     : `/track?code=${encodeURIComponent(recent.code)}`;
   pill.href = baseHref;
-  pill.innerHTML = `<span class="choco-live-dot" aria-hidden="true"></span><span>${esc(recent.code)}</span>`;
+  pill.innerHTML = `<span class="choco-live-dot" aria-hidden="true"></span><span>${esc(shownNumber(recent))}</span>`;
   pill.hidden = false;
 }
 
@@ -909,7 +910,7 @@ syncHeaderOrderPill();
 // The screen after an order is placed. Its main action sends the order to the branch on WhatsApp
 // (the message is written by the server, with every detail of the order).
 export function orderConfirmation(order, { name, title, shopName, links = '', recentMeta = null }) {
-  rememberOrderCode(order.code || order.order_code, title, recentMeta || {});
+  rememberOrderCode(order.code, title, { ...recentMeta, order_code: shownNumber(order) });
   const firstName = name.trim().split(/\s+/)[0];
   const delivery = order.fulfillment === 'delivery';
   const ar = isAr();
@@ -935,7 +936,7 @@ export function orderConfirmation(order, { name, title, shopName, links = '', re
             <a class="btn btn-lg btn-block wa-send" href="${esc(order.whatsapp_url)}" target="_blank" rel="noopener">${WA_SVG} أرسل الطلب عبر واتساب</a>
           </div>` : ''}
         <p class="muted">رقم طلبك هو</p>
-        <div class="order-code" dir="ltr">${esc(order.code)}</div>
+        <div class="order-code" dir="ltr">${esc(shownNumber(order))}</div>
         <p>${branchName ? `<strong>الفرع:</strong> ${esc(branchName)}<br>` : ''}
           <strong>${delivery ? 'التوصيل' : 'الاستلام'}:</strong> ${esc(friendlyDate(order.pickup_date))}${timeText ? ` · ${esc(timeText)}` : ''}
           ${delivery ? `<br><span class="muted">${esc(order.delivery_address)}</span>` : ''}${promoLine}<br>
@@ -956,7 +957,7 @@ export function orderConfirmation(order, { name, title, shopName, links = '', re
           <a class="btn btn-lg btn-block wa-send" href="${esc(order.whatsapp_url)}" target="_blank" rel="noopener">${WA_SVG} Send order on WhatsApp</a>
         </div>` : ''}
       <p class="muted">Your order number is</p>
-      <div class="order-code">${esc(order.code)}</div>
+      <div class="order-code">${esc(shownNumber(order))}</div>
       <p>${order.branch ? `<strong>Branch:</strong> ${esc(order.branch)}<br>` : ''}
         <strong>${delivery ? 'Delivery' : 'Pickup'}:</strong> ${esc(friendlyDate(order.pickup_date))}${timeText ? ` at ${esc(timeText)}` : ''}
         ${delivery ? `<br><span class="muted">${esc(order.delivery_address)}</span>` : ''}${promoLine}<br>

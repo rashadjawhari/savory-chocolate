@@ -3,6 +3,7 @@
 // keeping local Node/SQLite fast and zero-dependency while syncing cloud sites live.
 import { CAKE_GROUPS } from './cake-groups.js';
 import { parsePromoCodes } from './promo.js';
+import { numberPrefix, shownNumber } from './order-number.js';
 
 export const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyALJI9iRgOTGdyMHvyFOHzg5he5Sl25P90',
@@ -135,7 +136,8 @@ export async function cloudLookupOrderTracking(code) {
 
 const SAVE_TIMEOUT_MS = 8000;
 
-// Saves an order; true only when Firestore confirmed it. It always tries, even if an earlier read failed,
+// Saves an order and puts its number (ALEY.7) in order.order_code; true only when Firestore confirmed it.
+// It always tries, even if an earlier read failed,
 // and gives up after a few seconds: on a bad connection Firestore would otherwise wait forever.
 export async function cloudSubmitOrder(order, write = writeOrder) {
   const timedOut = Symbol('timeout');
@@ -144,7 +146,10 @@ export async function cloudSubmitOrder(order, write = writeOrder) {
     try {
       const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(timedOut), SAVE_TIMEOUT_MS); });
       const result = await Promise.race([write(order), timeout]);
-      if (result !== timedOut) return true;
+      if (result !== timedOut) {
+        if (result) order.order_code = result;
+        return true;
+      }
       console.error(`Order ${order.code}: saving timed out.`);
       return false; // the first try may still land, so don't send a second copy
     } catch (err) {
@@ -158,8 +163,74 @@ export async function cloudSubmitOrder(order, write = writeOrder) {
 
 async function writeOrder({ whatsapp_url: _link, ...order }) { // the link repeats the whole order, so it isn't stored
   const { db, fsMod } = await getSdk();
-  const { doc, writeBatch } = fsMod;
-  const batch = writeBatch(db);
+  return saveOrderDocs(db, fsMod, order);
+}
+
+const NUMBER_TIMEOUT_MS = 4000; // half of SAVE_TIMEOUT_MS, so there is time left to save without a number
+const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+// Saves the order under its branch's next number and returns that number. The order matters more than
+// the number: if none can be taken, for any reason, the order is saved with its random code instead.
+// It can't be saved twice, because both ways write the same document and customers can't change a saved order.
+export async function saveOrderDocs(db, fsMod, order, { wait = pause, numberTimeout = NUMBER_TIMEOUT_MS } = {}) {
+  const { doc, getDoc, writeBatch } = fsMod;
+  const prefix = numberPrefix(order.branch);
+  if (prefix) {
+    let timer;
+    try {
+      return await Promise.race([
+        saveWithNumber(db, fsMod, order, prefix, wait),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Taking a number took too long.')), numberTimeout); }),
+      ]);
+    } catch (err) {
+      console.error(`Order ${order.code}: no ${prefix} number, saving it with its code.`, err);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  try {
+    const batch = writeBatch(db);
+    setOrderDocs(batch, db, doc, { ...order, order_code: order.code });
+    await batch.commit();
+    return order.code;
+  } catch (err) {
+    // Refused because the first way did arrive after all? Then the order is saved, and has its number.
+    const saved = await getDoc(doc(db, 'order_tracking', order.code)).catch(() => null);
+    if (saved?.exists()) return shownNumber(saved.data());
+    throw err;
+  }
+}
+
+// The counter, the number and the order are written together, so no number is skipped or used twice
+// (firestore.rules checks this too).
+async function saveWithNumber(db, { doc, runTransaction }, order, prefix, wait) {
+  for (let attempt = 1; ; attempt++) {
+    let counterRead = false;
+    try {
+      return await runTransaction(db, async (tx) => {
+        const counterRef = doc(db, 'order_counters', prefix);
+        const [counter, earlier] = await Promise.all([tx.get(counterRef), tx.get(doc(db, 'order_tracking', order.code))]);
+        counterRead = true;
+        if (earlier.exists()) return shownNumber(earlier.data()); // an earlier try did arrive
+        const last = (counter.exists() ? counter.data().last : 0) + 1;
+        const number = `${prefix}.${last}`;
+        tx.set(counterRef, { last }); // public, so it must not hold the order's code
+        tx.set(doc(db, 'order_numbers', number), { code: order.code });
+        setOrderDocs(tx, db, doc, { ...order, order_code: number });
+        return number;
+      });
+    } catch (err) {
+      // Refused after reading the counter: another customer took this number at the same moment, so try the next one.
+      // Refused while reading it: the new firestore.rules are not published yet.
+      const taken = counterRead && String(err?.code || '').includes('permission-denied');
+      if (!taken || attempt === 8) throw err;
+      await wait(50 + Math.random() * 100 * attempt); // each customer waits a different time
+    }
+  }
+}
+
+// `writer` is a transaction or a batch.
+function setOrderDocs(writer, db, doc, order) {
   const normItems = (order.items || []).map((it) => ({
     name: String(it.name || ''),
     unit_price_cents: Math.max(0, Math.round(Number(it.unit_price_cents) || 0)),
@@ -180,7 +251,7 @@ async function writeOrder({ whatsapp_url: _link, ...order }) { // the link repea
   const firstName = String(order.customer_name || '').trim().split(/\s+/)[0] || 'Guest';
   const trackDoc = {
     code: order.code,
-    order_code: order.code,
+    order_code: order.order_code,
     type: order.type,
     status: order.status || 'new',
     customer_first_name: firstName.slice(0, 60),
@@ -195,9 +266,8 @@ async function writeOrder({ whatsapp_url: _link, ...order }) { // the link repea
     items: normItems,
     created_at: order.created_at || new Date().toISOString(),
   };
-  batch.set(doc(db, 'orders', order.code), fullDoc);
-  batch.set(doc(db, 'order_tracking', order.code), trackDoc);
-  await batch.commit();
+  writer.set(doc(db, 'orders', order.code), fullDoc);
+  writer.set(doc(db, 'order_tracking', order.code), trackDoc);
 }
 
 export async function cloudSubmitMessage(msg) {

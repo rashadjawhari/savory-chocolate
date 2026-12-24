@@ -105,6 +105,7 @@ const MIGRATIONS = [
   migrateToVersion11,
   migrateToVersion12,
   migrateToVersion13,
+  migrateToVersion14,
 ];
 const LATEST = MIGRATIONS.length;
 
@@ -439,6 +440,17 @@ function migrateToVersion13() {
     const serves = /^serves\s+(.+)$/i.exec(o.description.trim());
     if (serves) rename.run(`${serves[1]} people`, o.name, o.id);
   }
+}
+
+// Version 14: order numbers that count up for each branch (ALEY.1, ALEY.2, …). Older orders keep their code.
+function migrateToVersion14() {
+  db.exec(`
+    ALTER TABLE orders ADD COLUMN order_code TEXT NOT NULL DEFAULT '';
+    CREATE TABLE order_counters (
+      branch TEXT PRIMARY KEY,
+      last   INTEGER NOT NULL
+    );
+  `);
 }
 
 // Version 12: which branches sell each menu item. A JSON list of branch ids; an empty list means every branch.

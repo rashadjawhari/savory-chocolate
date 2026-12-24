@@ -6,6 +6,7 @@ import { parseOptions, priceChoices } from '../menu-options.js';
 import { withImage } from '../uploads.js';
 import { orderMessage, whatsappLink } from '../whatsapp.js';
 import { evaluatePromo } from '../../public/js/promo.js';
+import { numberPrefix, shownNumber } from '../../public/js/order-number.js';
 import { activeBranchIds, itemBranchIds } from '../menu-branches.js';
 import {
   HttpError, bad, text, int, customer, pickupDate, pickupTime, fulfillment, email,
@@ -95,7 +96,7 @@ router.get('/orders/track/:code', (req, res) => {
   const raw = String(req.params.code || '').trim().toUpperCase();
   if (!raw || raw.length > 24) throw bad('Please enter a valid order code.');
   const order = db.prepare(`
-    SELECT id, code, type, status, customer_name, pickup_date, pickup_time,
+    SELECT id, code, order_code, type, status, customer_name, pickup_date, pickup_time,
            total_cents, fulfillment, delivery_fee_cents, branch, created_at
     FROM orders WHERE UPPER(code) = ?
   `).get(raw);
@@ -114,6 +115,7 @@ router.get('/orders/track/:code', (req, res) => {
   const settings = getSettings();
   res.json({
     code: order.code,
+    order_code: shownNumber(order),
     type: order.type,
     status: order.status,
     customer_first_name: firstName,
@@ -155,7 +157,6 @@ function respondWithOrder(req, res, { type, order, who, lines, notes, branch, ph
   const text = orderMessage({ type, order, who, lines, notes, branch, photoUrl, currency: settings.currency, promo });
   res.status(201).json({
     ...order,
-    order_code: order.code,
     currency: settings.currency,
     branch: branch?.name || '',
     promo_code: promo?.valid ? promo.code : '',
@@ -293,11 +294,12 @@ function saveOrder(type, { who, date, time, notes, lines, settings, body, branch
 
   const order = transaction(() => {
     const code = newOrderCode();
+    const orderCode = nextOrderNumber(branch) || code;
     const { lastInsertRowid: orderId } = db.prepare(`
-      INSERT INTO orders (code, type, customer_name, customer_phone, customer_email, pickup_date, pickup_time, notes,
+      INSERT INTO orders (code, order_code, type, customer_name, customer_phone, customer_email, pickup_date, pickup_time, notes,
                           total_cents, fulfillment, delivery_address, delivery_fee_cents, branch, reference_image)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(code, type, who.name, who.phone, who.email, date, time, savedNotes,
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(code, orderCode, type, who.name, who.phone, who.email, date, time, savedNotes,
       total, delivery.fulfillment, delivery.address, delivery.fee_cents, branch?.name || '', photo);
 
     const insertLine = db.prepare(`
@@ -307,6 +309,7 @@ function saveOrder(type, { who, date, time, notes, lines, settings, body, branch
 
     return {
       code,
+      order_code: orderCode,
       total_cents: total,
       delivery_fee_cents: delivery.fee_cents,
       fulfillment: delivery.fulfillment,
@@ -318,7 +321,18 @@ function saveOrder(type, { who, date, time, notes, lines, settings, body, branch
   return { order, promo };
 }
 
-// Short, readable codes customers can say over the phone, e.g. SAV-7KX3QM.
+// The branch's next number, e.g. ALEY.7. Called inside the order's transaction, so no number is skipped or used twice.
+function nextOrderNumber(branch) {
+  const prefix = numberPrefix(branch?.name);
+  if (!prefix) return '';
+  const { last } = db.prepare(`
+    INSERT INTO order_counters (branch, last) VALUES (?, 1)
+    ON CONFLICT(branch) DO UPDATE SET last = last + 1 RETURNING last
+  `).get(prefix);
+  return `${prefix}.${last}`;
+}
+
+// The random code inside the tracking link, e.g. SAV-7KX3QM.
 function newOrderCode() {
   const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const exists = db.prepare('SELECT 1 FROM orders WHERE code = ?');

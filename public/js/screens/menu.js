@@ -3,6 +3,7 @@ import {
   setupBranches, orderConfirmation, prepareWhatsAppWindow, openWhatsApp, applyLanguage, syncFloatingWhatsApp, tr, isAr,
   saveCustomerPrefs, restoreCustomerPrefs, setupPromoField, getRecentOrders,
 } from '/js/common.js';
+import { shownNumber } from '/js/order-number.js';
 import { buildItemSearchIndex, normalizeSearchText, trPairNote } from '/js/i18n-ar.js';
 import { illustrationFor } from '/js/illustrations.js';
 import { confetti } from '/js/confetti.js';
@@ -1140,7 +1141,7 @@ function renderRecentReorderBar() {
       ${recentMenu.map((o) => {
         const totalItems = o.items.reduce((s, it) => s + (Number(it.quantity) || 1), 0);
         const suffix = ar ? `${totalItems} ${totalItems === 1 ? 'صنف' : 'أصناف'} · أعد الطلب ↻` : `${totalItems} item${totalItems === 1 ? '' : 's'} · Reorder ↻`;
-        return `<button type="button" class="recent-order-chip" data-reorder-code="${esc(o.code)}"><strong>${esc(o.code)}</strong> <span>${esc(suffix)}</span></button>`;
+        return `<button type="button" class="recent-order-chip" data-reorder-code="${esc(o.code)}"><strong>${esc(shownNumber(o))}</strong> <span>${esc(suffix)}</span></button>`;
       }).join('')}
     </div>`;
 }
@@ -2193,8 +2194,8 @@ function showConfirmation(order, name, submittedItems = []) {
       shopName: settings.shop_name,
       recentMeta: { type: 'menu', items: submittedItems, total_cents: order.total_cents },
       links: ar
-        ? `<a class="btn btn-gold" href="/track?site=menu&code=${encodeURIComponent(order.order_code || order.code)}">تتبّع الطلب مباشرة</a><a class="btn btn-outline" href="#menu">اطلب المزيد من القائمة</a>`
-        : `<a class="btn btn-gold" href="/track?site=menu&code=${encodeURIComponent(order.order_code || order.code)}">Track order live</a><a class="btn btn-outline" href="#menu">Order more from menu</a>`,
+        ? `<a class="btn btn-gold" href="/track?site=menu&code=${encodeURIComponent(order.code)}">تتبّع الطلب مباشرة</a><a class="btn btn-outline" href="#menu">اطلب المزيد من القائمة</a>`
+        : `<a class="btn btn-gold" href="/track?site=menu&code=${encodeURIComponent(order.code)}">Track order live</a><a class="btn btn-outline" href="#menu">Order more from menu</a>`,
     });
     cartConfirmation.hidden = false;
   }

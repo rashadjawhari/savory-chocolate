@@ -379,7 +379,7 @@ function showConfirmation(order, name) {
     title: 'your cake is ordered!', // orderConfirmation shows its own Arabic for this
     shopName: settings.shop_name,
     recentMeta: { type: 'cake', total_cents: order.total_cents },
-    links: `${order.photo_in_chat ? `<p class="photo-reminder">${esc(t().photoReminder)}</p>` : ''}<a class="btn btn-gold" href="/track?code=${encodeURIComponent(order.order_code)}">${esc(t().track)}</a>`
+    links: `${order.photo_in_chat ? `<p class="photo-reminder">${esc(t().photoReminder)}</p>` : ''}<a class="btn btn-gold" href="/track?code=${encodeURIComponent(order.code)}">${esc(t().track)}</a>`
       + `<a class="btn btn-outline" href="/cakes">${esc(t().another)}</a>`,
   });
   window.scrollTo({ top: 0, behavior: 'smooth' });

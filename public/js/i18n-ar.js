@@ -417,7 +417,7 @@ const UI_AR = new Map([
   ['Place cake order', 'تأكيد طلب الكيك'],
   ['Review & order', 'مراجعة وإرسال الطلب'],
   ['Live kitchen tracker', 'المتابعة المباشرة من المطبخ'],
-  ['Enter order code (e.g. SAV-7KX3QM)', 'أدخل رمز الطلب (مثال: SAV-7KX3QM)'],
+  ['Enter order number (e.g. ALEY.12)', 'أدخل رقم الطلب (مثال: ALEY.12)'],
   ['Order summary', 'ملخص الطلب'],
   ['SAVORY is a chocolate and sweets maker in Aramoun, Aley. We make chocolates, cakes, éclairs and ice cream, carry a wide selection of mixed nuts, and prepare chocolate favors for weddings and new arrivals.', 'سافوري هو متجر وصانع شوكولاتة وحلويات في عرمون وعاليه. نحضّر الشوكولاتة، قوالب الكيك، الإكلير، والبوظة، كما نوفّر تشكيلة واسعة من المكسرات المحمّصة وتوزيعات الشوكولاتة للأفراح والمناسبات.'],
   ['Call or WhatsApp us for today\'s opening hours.', 'تواصل معنا هاتفياً أو عبر واتساب لمعرفة ساعات العمل اليومية.'],
