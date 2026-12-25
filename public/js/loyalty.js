@@ -38,3 +38,28 @@ export function loyaltyProgress(stamps, target = DEFAULT_LOYALTY_TARGET) {
     pct,
   };
 }
+
+/**
+ * Counts how many loyalty stamps a completed order earns (1 stamp per eligible menu item qty).
+ * Custom cake orders and menu items not marked `loyalty_eligible` earn 0 stamps.
+ */
+export function countEligibleOrderStamps(order, menuItems = []) {
+  if (!order || order.type === 'cake') return 0;
+  const byId = new Map();
+  const byName = new Map();
+  for (const m of menuItems || []) {
+    if (m.id != null) byId.set(Number(m.id), m);
+    if (m.name) byName.set(String(m.name).trim().toLowerCase(), m);
+  }
+  let total = 0;
+  for (const line of order.items || []) {
+    const matched = (line.menu_item_id != null && byId.get(Number(line.menu_item_id)))
+      || (line.id != null && byId.get(Number(line.id)))
+      || byName.get(String(line.name || '').trim().toLowerCase());
+    const eligible = line.loyalty_eligible ?? matched?.loyalty_eligible;
+    if (eligible === true || Number(eligible) === 1) {
+      total += Math.max(1, Math.round(Number(line.quantity) || 1));
+    }
+  }
+  return total;
+}

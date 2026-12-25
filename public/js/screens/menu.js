@@ -281,6 +281,9 @@ function fromPrice(item) {
 function inferMenuBadges(item) {
   const text = `${item.name} ${item.description} ${item.category}`.toLowerCase();
   const badges = [];
+  if (item.loyalty_eligible) {
+    badges.push({ label: isAr() ? '★ الولاء' : '★ Loyalty', cls: 'badge-chef' });
+  }
   if (item.offer_badge) {
     badges.push({ label: item.offer_badge, cls: 'badge-chef' });
   } else if (/lava|mirror|kunafa|gift box|fettuccine|flurry/i.test(text)) {

@@ -93,6 +93,7 @@ function render() {
             <div class="name">${esc(item.name)}
               ${item.available ? '' : '<span class="pill">Hidden</span>'}
               ${item.featured ? `<span class="pill featured">★ Slider${item.offer_badge ? ` · ${esc(item.offer_badge)}` : ''}</span>` : ''}
+              ${item.loyalty_eligible ? '<span class="pill featured">★ Loyalty</span>' : ''}
               ${branchLabel(item) ? `<span class="pill branch-only">${esc(branchLabel(item))}</span>` : ''}
               ${item.options.length ? `<span class="pill cake">${item.options.length} option group${item.options.length === 1 ? '' : 's'}</span>` : ''}
             </div>
@@ -119,6 +120,7 @@ function itemFormData(item, { available = Boolean(item.available) } = {}) {
   fd.append('price', cents(item.price_cents));
   if (item.compare_price_cents) fd.append('compare_price', cents(item.compare_price_cents));
   if (item.featured) fd.append('featured', 'on');
+  if (item.loyalty_eligible) fd.append('loyalty_eligible', 'on');
   fd.append('offer_badge', item.offer_badge || '');
   fd.append('sort_order', item.sort_order);
   fd.append('options', JSON.stringify(item.options));
@@ -149,6 +151,7 @@ function open(item = null) {
   $('#i-description').value = item?.description ?? '';
   $('#i-sort').value = item?.sort_order ?? 0;
   $('#i-available').checked = item ? Boolean(item.available) : true;
+  if ($('#i-loyalty')) $('#i-loyalty').checked = Boolean(item?.loyalty_eligible);
   $('#i-remove-wrap').hidden = !item?.image;
   const sellsAt = item?.branch_ids?.length ? item.branch_ids : branches.map((b) => b.id);
   $('#i-branches-field').hidden = branches.length < 2;

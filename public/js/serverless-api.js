@@ -7,7 +7,7 @@ import { evaluatePromo, normalizePromoList } from './promo.js';
 import { CAKE_GROUPS, coveringShowsColors, scaledPrice } from './cake-groups.js';
 import { orderMessage, whatsappLink } from './order-message.js';
 import { shownNumber } from './order-number.js';
-import { normalizePhoneKey, DEFAULT_LOYALTY_TARGET, DEFAULT_LOYALTY_REWARD } from './loyalty.js';
+import { normalizePhoneKey, countEligibleOrderStamps, DEFAULT_LOYALTY_TARGET, DEFAULT_LOYALTY_REWARD } from './loyalty.js';
 import {
   cloudFetchPublicState,
   cloudLookupPromo,
@@ -209,6 +209,7 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
       .map((i) => ({
         ...i,
         featured: i.featured ? 1 : 0,
+        loyalty_eligible: i.loyalty_eligible ? 1 : 0,
         offer_badge: i.offer_badge || '',
         compare_price_cents: Number(i.compare_price_cents) || 0,
         options: typeof i.options === 'string' ? JSON.parse(i.options || '[]') : (i.options || []),
@@ -535,7 +536,7 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
     const targetId = decodeURIComponent(orderPatch[1]);
     const o = (state.orders || []).find((x) => String(x.id) === targetId || String(x.code) === targetId);
     const orderCode = o?.code || targetId;
-    let shouldStamp = false;
+    let stampDelta = 0;
     let targetOrder = o;
     if (data.status === 'completed' && !o?.loyalty_stamped) {
       if (!targetOrder) {
@@ -543,9 +544,10 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
         targetOrder = (allOrders || []).find((x) => String(x.id) === targetId || String(x.code) === targetId);
       }
       if (targetOrder && !targetOrder.loyalty_stamped && normalizePhoneKey(targetOrder.customer_phone)) {
-        shouldStamp = true;
+        stampDelta = countEligibleOrderStamps(targetOrder, state.menu_items || []);
       }
     }
+    const shouldStamp = stampDelta > 0;
     let synced = false;
     try {
       synced = await cloudAdminPatchOrderStatus(orderCode, data.status, shouldStamp ? { loyalty_stamped: true } : {});
@@ -556,7 +558,7 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
       await applyLoyaltyStamp(state, {
         phone: targetOrder.customer_phone,
         customerName: targetOrder.customer_name,
-        delta: 1,
+        delta: stampDelta,
         orderCode: targetOrder.order_code || targetOrder.code,
       }).catch(() => {});
       if (o) o.loyalty_stamped = true;
@@ -893,6 +895,7 @@ const COLLECTIONS = {
         featured: bool(d.featured) ? 1 : 0,
         offer_badge: str(d.offer_badge),
         available: bool(d.available) ? 1 : 0,
+        loyalty_eligible: bool(d.loyalty_eligible) ? 1 : 0,
         sort_order: toInt(d.sort_order),
         options: parseOptions(d.options),
         image: bool(d.remove_image) ? null : (str(d.image_url) || existing?.image || null),
@@ -918,6 +921,7 @@ const COLLECTIONS = {
         target_value: target_type === 'none' ? '' : str(d.target_value),
         image: bool(d.remove_image) ? '' : (str(d.image_url) || existing?.image || ''),
         available: bool(d.available) ? 1 : 0,
+        loyalty_eligible: bool(d.loyalty_eligible) ? 1 : 0,
         sort_order: toInt(d.sort_order),
       };
       if (!f.title) fail(400, 'Offer title is required.');
@@ -961,6 +965,7 @@ const COLLECTIONS = {
         color: group.color ? str(d.color) : '',
         visual,
         available: bool(d.available) ? 1 : 0,
+        loyalty_eligible: bool(d.loyalty_eligible) ? 1 : 0,
         sort_order: toInt(d.sort_order),
         price_scale: isSize ? Math.round((Number(d.price_scale) || 1) * 100) / 100 : 1,
         lead_days: isSize ? toInt(d.lead_days) : 0,
@@ -989,6 +994,7 @@ const COLLECTIONS = {
         text: str(d.text),
         rating: Math.min(5, Math.max(1, toInt(d.rating, 5))),
         available: bool(d.available) ? 1 : 0,
+        loyalty_eligible: bool(d.loyalty_eligible) ? 1 : 0,
         sort_order: toInt(d.sort_order),
       };
       if (!f.name || !f.text) fail(400, 'Name and review are required.');
@@ -1015,6 +1021,7 @@ const COLLECTIONS = {
         whatsapp: str(d.whatsapp),
         maps_link: str(d.maps_link),
         available: bool(d.available) ? 1 : 0,
+        loyalty_eligible: bool(d.loyalty_eligible) ? 1 : 0,
         sort_order: toInt(d.sort_order),
       };
       if (!f.name) fail(400, 'Branch name is required.');
