@@ -6143,3 +6143,107 @@ html[dir="rtl"] .product-tasting-box {
 
 /* Shown when the website couldn't save an order, so WhatsApp is the only way it arrives */
 .wa-unsaved { padding: 10px 14px; border-radius: 8px; background: #FFF3F2; border: 1px solid #C62828; color: #C62828; font-weight: 700; }
+
+/* =========================================================================
+   SAVORY Digital Loyalty Card
+   ========================================================================= */
+.loyalty-card {
+  background: linear-gradient(145deg, #4C2007 0%, #2B1003 100%);
+  color: #F9F6EE;
+  border-radius: 22px;
+  padding: 28px;
+  border: 1px solid rgba(232, 197, 123, 0.35);
+  box-shadow: 0 24px 50px -20px rgba(43, 16, 3, 0.55);
+}
+.loyalty-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.loyalty-kicker {
+  display: block;
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #E8C57B;
+  margin-bottom: 4px;
+}
+.loyalty-card h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: #F9F6EE;
+}
+.loyalty-phone {
+  margin: 3px 0 0;
+  font-size: 0.9rem;
+  color: rgba(249, 246, 238, 0.78);
+}
+.loyalty-counter {
+  text-align: right;
+  flex: none;
+}
+.loyalty-counter strong {
+  display: block;
+  font-size: 1.55rem;
+  color: #E8C57B;
+  line-height: 1.1;
+}
+.loyalty-counter span {
+  font-size: 0.78rem;
+  color: rgba(249, 246, 238, 0.75);
+}
+.loyalty-stamps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.loyalty-stamp {
+  aspect-ratio: 1;
+  border-radius: 14px;
+  border: 1.5px dashed rgba(232, 197, 123, 0.32);
+  background: rgba(249, 246, 238, 0.04);
+  display: grid;
+  place-items: center;
+  color: rgba(232, 197, 123, 0.25);
+  transition: transform 0.25s var(--ease), background-color 0.25s var(--ease), color 0.25s var(--ease);
+}
+.loyalty-stamp.is-filled {
+  border-style: solid;
+  border-color: #E8C57B;
+  background: radial-gradient(circle at 30% 25%, #f5dc9f, #b6842f);
+  color: #3B1704;
+  box-shadow: 0 8px 18px -8px rgba(232, 197, 123, 0.55);
+}
+.loyalty-card-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(232, 197, 123, 0.22);
+}
+.loyalty-reward-box strong {
+  display: block;
+  font-size: 1.02rem;
+  color: #F9F6EE;
+}
+.loyalty-reward-box p {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  color: rgba(249, 246, 238, 0.8);
+}
+.loyalty-qr-box {
+  padding: 6px;
+  background: #F9F6EE;
+  border-radius: 12px;
+  flex: none;
+  line-height: 0;
+}
+@media (max-width: 520px) {
+  .loyalty-card { padding: 20px; }
+  .loyalty-stamps { gap: 8px; }
+  .loyalty-card-foot { flex-direction: column; align-items: flex-start; }
+}

@@ -241,7 +241,7 @@ service cloud.firestore {
           'pickup_date', 'pickup_time', 'fulfillment', 'delivery_address',
           'delivery_fee_cents', 'branch', 'notes', 'total_cents', 'subtotal_cents',
           'promo_code', 'promo_percent', 'discount_cents', 'currency',
-          'whatsapp_url', 'reference_image', 'items',
+          'whatsapp_url', 'reference_image', 'items', 'loyalty_stamped',
           'created_at', 'createdAt', 'updated_at', 'updatedAt'
         ])
         && data.code == code
@@ -267,6 +267,7 @@ service cloud.firestore {
         && isOptionalString(data, 'currency', 10)
         && isOptionalHttpsUrl(data, 'whatsapp_url', 4000)
         && isOptionalString(data, 'reference_image', 500)
+        && (!('loyalty_stamped' in data) || data.loyalty_stamped is bool)
         && (!('id' in data) || data.id is int || (data.id is string && data.id.size() <= 40))
         && data.items is list
         && data.items.size() >= 1
@@ -469,6 +470,13 @@ service cloud.firestore {
         && isImmutableIfPresent('phone')
         && isImmutableIfPresent('created_at')
         && isImmutableIfPresent('createdAt');
+    }
+
+    // 7b. Customer loyalty cards: exact `get` by normalized phone key (6..15 digits);
+    //     list and writes restricted to admins.
+    match /loyalty/{phoneKey} {
+      allow get: if phoneKey.matches('^[0-9]{6,15}$');
+      allow list, write: if isAdmin();
     }
 
     // 8. Default deny catch-all for any unmatched path or subcollection.

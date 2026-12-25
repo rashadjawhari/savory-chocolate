@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <title>Loyalty Card · {{shop_name}}</title>
+  <meta name="description" content="Collect SAVORY cocoa stamps with every order and unlock your free signature treat.">
+  {{> head}}
+</head>
+<body>
+  {{> header}}
+
+  <main id="main">
+    <section class="page-hero luxury-page-hero" style="padding-bottom: 28px;">
+      <div class="container" data-reveal>
+        <span class="eyebrow">SAVORY Rewards</span>
+        <h1>Your <em class="gold-text">Loyalty Card</em></h1>
+        <p>Earn a cocoa stamp with every completed order or in-store visit at Aley &amp; Aramoun.</p>
+      </div>
+    </section>
+
+    <div class="container" style="padding-bottom: 96px; max-width: 720px;">
+      <div class="card" style="padding: 28px;" data-reveal>
+        <form id="loyalty-form" class="track-search">
+          <input type="tel" id="loyalty-phone" placeholder="Enter your phone number (e.g. 03 123 456)" maxlength="30" required autocomplete="tel">
+          <button type="submit" class="btn btn-gold" id="loyalty-btn">View Card</button>
+        </form>
+        <p class="muted small" style="margin: 10px 0 0;">We match your card using the phone number you order with.</p>
+        <div id="loyalty-error" class="alert alert-error" role="alert" hidden style="margin-top: 16px;"></div>
+      </div>
+
+      <div id="loyalty-card-wrap" class="loyalty-card-shell" hidden style="margin-top: 24px;">
+        <div class="loyalty-card">
+          <div class="loyalty-card-head">
+            <div>
+              <span class="loyalty-kicker">SAVORY PATISSERIE · LOYALTY</span>
+              <h2 id="l-name">Valued Guest</h2>
+              <p class="loyalty-phone" id="l-phone"></p>
+            </div>
+            <div class="loyalty-counter">
+              <strong id="l-count">0 / 10</strong>
+              <span id="l-redeemed">0 redeemed</span>
+            </div>
+          </div>
+
+          <div class="loyalty-stamps" id="l-stamps" aria-label="Loyalty stamps"></div>
+
+          <div class="loyalty-card-foot">
+            <div class="loyalty-reward-box">
+              <strong id="l-status">Collect stamps for your reward</strong>
+              <p id="l-reward"></p>
+            </div>
+            <div class="loyalty-qr-box" id="l-qr" title="Show this QR code at the counter"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  {{> footer}}
+  <script type="module" src="/js/screens/loyalty.js"></script>
+</body>
+</html>

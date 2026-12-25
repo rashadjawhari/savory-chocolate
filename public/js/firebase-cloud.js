@@ -519,14 +519,16 @@ export async function cloudAdminListOrders() {
   }
 }
 
-export async function cloudAdminPatchOrderStatus(codeOrId, status) {
+export async function cloudAdminPatchOrderStatus(codeOrId, status, extra = {}) {
   if (firestoreBlocked) return false;
   try {
     const { db, fsMod } = await getSdk();
     const { doc, writeBatch } = fsMod;
     const code = String(codeOrId || '').trim();
     const batch = writeBatch(db);
-    batch.set(doc(db, 'orders', code), { status }, { merge: true });
+    const patch = { status };
+    if (extra && typeof extra.loyalty_stamped === 'boolean') patch.loyalty_stamped = extra.loyalty_stamped;
+    batch.set(doc(db, 'orders', code), patch, { merge: true });
     batch.set(doc(db, 'order_tracking', code), { status }, { merge: true });
     await batch.commit();
     return true;
@@ -574,6 +576,48 @@ export async function cloudAdminDeleteMessage(id) {
     const { db, fsMod } = await getSdk();
     const { doc, deleteDoc } = fsMod;
     await deleteDoc(doc(db, 'messages', String(id)));
+    return true;
+  } catch (err) {
+    if (isCloudUnavailableError(err)) {
+      firestoreBlocked = true;
+      return false;
+    }
+    throw err;
+  }
+}
+
+export async function cloudGetLoyaltyCard(phoneKey) {
+  if (firestoreBlocked || !phoneKey) return null;
+  try {
+    const { db, fsMod } = await getSdk();
+    const { doc, getDoc } = fsMod;
+    const snap = await getDoc(doc(db, 'loyalty', String(phoneKey)));
+    return snap.exists() ? { phone_key: snap.id, ...snap.data() } : null;
+  } catch (err) {
+    if (isCloudUnavailableError(err)) firestoreBlocked = true;
+    return null;
+  }
+}
+
+export async function cloudAdminListLoyalty() {
+  if (firestoreBlocked) return null;
+  try {
+    const { db, fsMod } = await getSdk();
+    const { collection, getDocs, query, orderBy } = fsMod;
+    const snap = await getDocs(query(collection(db, 'loyalty'), orderBy('updated_at', 'desc')));
+    return snap.docs.map((d) => ({ phone_key: d.id, ...d.data() }));
+  } catch (err) {
+    if (isCloudUnavailableError(err)) firestoreBlocked = true;
+    return null;
+  }
+}
+
+export async function cloudAdminSaveLoyaltyCard(phoneKey, card) {
+  if (firestoreBlocked || !phoneKey) return false;
+  try {
+    const { db, fsMod } = await getSdk();
+    const { doc, setDoc } = fsMod;
+    await setDoc(doc(db, 'loyalty', String(phoneKey)), card, { merge: true });
     return true;
   } catch (err) {
     if (isCloudUnavailableError(err)) {

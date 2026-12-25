@@ -48,6 +48,7 @@ const CAKES_PAGES = {
   '/faq': 'faq',
   '/contact': 'contact',
   '/track': 'track',
+  '/loyalty': 'loyalty',
   '/present': 'present',
 };
 
@@ -57,6 +58,7 @@ const MENU_PAGES = {
   '/faq': 'faq',
   '/contact': 'contact',
   '/track': 'track',
+  '/loyalty': 'loyalty',
   '/present': 'present',
 };
 
@@ -88,7 +90,7 @@ export function createApp(forcedSiteMode = '') {
     res.status(status).type('html').send(renderPage(screen, { siteMode, ...urls }));
   };
 
-  app.get(['/', '/cakes', '/menu', '/gallery', '/about', '/faq', '/contact', '/track', '/track/:code', '/present', '/admin'], (req, res) => {
+  app.get(['/', '/cakes', '/menu', '/gallery', '/about', '/faq', '/contact', '/track', '/track/:code', '/loyalty', '/present', '/admin'], (req, res) => {
     const siteMode = detectSiteMode(req, forcedSiteMode);
     const route = req.path.startsWith('/track/') ? '/track' : req.path;
 

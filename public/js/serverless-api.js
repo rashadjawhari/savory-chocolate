@@ -7,6 +7,7 @@ import { evaluatePromo, normalizePromoList } from './promo.js';
 import { CAKE_GROUPS, coveringShowsColors, scaledPrice } from './cake-groups.js';
 import { orderMessage, whatsappLink } from './order-message.js';
 import { shownNumber } from './order-number.js';
+import { normalizePhoneKey, DEFAULT_LOYALTY_TARGET, DEFAULT_LOYALTY_REWARD } from './loyalty.js';
 import {
   cloudFetchPublicState,
   cloudLookupPromo,
@@ -26,6 +27,9 @@ import {
   cloudAdminListMessages,
   cloudAdminPatchMessage,
   cloudAdminDeleteMessage,
+  cloudGetLoyaltyCard,
+  cloudAdminListLoyalty,
+  cloudAdminSaveLoyaltyCard,
 } from './firebase-cloud.js';
 
 const DB_KEY = 'savory_static_db_v7';
@@ -267,6 +271,23 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
     };
   }
 
+  if (method === 'GET' && path === '/api/loyalty') {
+    const phoneKey = normalizePhoneKey(url.searchParams.get('phone'));
+    if (!phoneKey) fail(400, 'Please enter a valid phone number.');
+    const target = Math.max(2, Math.min(30, Number(state.settings?.loyalty_target) || DEFAULT_LOYALTY_TARGET));
+    const reward_text = str(state.settings?.loyalty_reward) || DEFAULT_LOYALTY_REWARD;
+    const cloudCard = await cloudGetLoyaltyCard(phoneKey);
+    const localCard = (state.loyalty || []).find((c) => c.phone_key === phoneKey);
+    const card = cloudCard || localCard || {
+      phone_key: phoneKey,
+      customer_name: '',
+      stamps: 0,
+      redeemed_count: 0,
+      last_order_code: '',
+      updated_at: '',
+    };
+    return { ...card, phone_key: phoneKey, target, reward_text };
+  }
   if (method === 'POST' && path === '/api/messages') {
     const msg = {
       id: Date.now(),
@@ -513,11 +534,32 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
     if (!ORDER_STATUSES.includes(data.status)) fail(400, 'Unknown status.');
     const targetId = decodeURIComponent(orderPatch[1]);
     const o = (state.orders || []).find((x) => String(x.id) === targetId || String(x.code) === targetId);
+    const orderCode = o?.code || targetId;
+    let shouldStamp = false;
+    let targetOrder = o;
+    if (data.status === 'completed' && !o?.loyalty_stamped) {
+      if (!targetOrder) {
+        const allOrders = await cloudAdminListOrders();
+        targetOrder = (allOrders || []).find((x) => String(x.id) === targetId || String(x.code) === targetId);
+      }
+      if (targetOrder && !targetOrder.loyalty_stamped && normalizePhoneKey(targetOrder.customer_phone)) {
+        shouldStamp = true;
+      }
+    }
     let synced = false;
     try {
-      synced = await cloudAdminPatchOrderStatus(o?.code || targetId, data.status);
+      synced = await cloudAdminPatchOrderStatus(orderCode, data.status, shouldStamp ? { loyalty_stamped: true } : {});
     } catch (err) {
       fail(500, err.message || 'Could not update order.');
+    }
+    if (shouldStamp) {
+      await applyLoyaltyStamp(state, {
+        phone: targetOrder.customer_phone,
+        customerName: targetOrder.customer_name,
+        delta: 1,
+        orderCode: targetOrder.order_code || targetOrder.code,
+      }).catch(() => {});
+      if (o) o.loyalty_stamped = true;
     }
     if (o) {
       o.status = data.status;
@@ -525,7 +567,50 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
     } else if (!synced) {
       fail(404, 'Order not found.');
     }
-    return { ok: true };
+    return { ok: true, loyalty_stamped: shouldStamp };
+  }
+  if (method === 'GET' && path === '/api/admin/loyalty') {
+    const target = Math.max(2, Math.min(30, Number(state.settings?.loyalty_target) || DEFAULT_LOYALTY_TARGET));
+    const reward_text = str(state.settings?.loyalty_reward) || DEFAULT_LOYALTY_REWARD;
+    const cloudCards = await cloudAdminListLoyalty();
+    const cards = cloudCards || sortRows(state.loyalty || [], 'newest');
+    return { cards, target, reward_text };
+  }
+  if (method === 'POST' && path === '/api/admin/loyalty/stamp') {
+    const phoneKey = normalizePhoneKey(data.phone);
+    if (!phoneKey) fail(400, 'Please enter a valid customer phone number.');
+    const delta = Math.max(-5, Math.min(5, toInt(data.delta, 1)));
+    const card = await applyLoyaltyStamp(state, {
+      phone: data.phone,
+      customerName: str(data.customer_name),
+      delta,
+      orderCode: str(data.order_code),
+    });
+    return { ok: true, card };
+  }
+  if (method === 'POST' && path === '/api/admin/loyalty/redeem') {
+    const phoneKey = normalizePhoneKey(data.phone);
+    if (!phoneKey) fail(400, 'Please enter a valid customer phone number.');
+    const target = Math.max(2, Math.min(30, Number(state.settings?.loyalty_target) || DEFAULT_LOYALTY_TARGET));
+    const existing = (await cloudGetLoyaltyCard(phoneKey))
+      || (state.loyalty || []).find((c) => c.phone_key === phoneKey);
+    if (!existing || (Number(existing.stamps) || 0) < target) {
+      fail(400, `Customer needs ${target} stamps to redeem a reward.`);
+    }
+    const card = {
+      ...existing,
+      phone_key: phoneKey,
+      stamps: Math.max(0, (Number(existing.stamps) || 0) - target),
+      redeemed_count: (Number(existing.redeemed_count) || 0) + 1,
+      updated_at: new Date().toISOString(),
+    };
+    await cloudAdminSaveLoyaltyCard(phoneKey, card).catch(() => {});
+    const list = (state.loyalty ||= []);
+    const idx = list.findIndex((c) => c.phone_key === phoneKey);
+    if (idx === -1) list.unshift(card);
+    else list[idx] = card;
+    saveDb(state);
+    return { ok: true, card };
   }
   if (method === 'GET' && path === '/api/admin/cake-options') {
     return { groups: CAKE_GROUPS, options: sortRows(state.cake_options) };
@@ -628,6 +713,30 @@ export async function serverlessApi(rawPath, { method = 'GET', body, form } = {}
 }
 
 // ---------- Admin helpers ----------
+
+async function applyLoyaltyStamp(state, { phone, customerName = '', delta = 1, orderCode = '' } = {}) {
+  const phoneKey = normalizePhoneKey(phone);
+  if (!phoneKey) return null;
+  const existing = (await cloudGetLoyaltyCard(phoneKey))
+    || (state.loyalty || []).find((c) => c.phone_key === phoneKey)
+    || { phone_key: phoneKey, customer_name: '', customer_phone: '', stamps: 0, redeemed_count: 0, last_order_code: '' };
+  const card = {
+    phone_key: phoneKey,
+    customer_name: customerName || existing.customer_name || '',
+    customer_phone: str(phone) || existing.customer_phone || phoneKey,
+    stamps: Math.max(0, (Number(existing.stamps) || 0) + delta),
+    redeemed_count: Number(existing.redeemed_count) || 0,
+    last_order_code: orderCode || existing.last_order_code || '',
+    updated_at: new Date().toISOString(),
+  };
+  await cloudAdminSaveLoyaltyCard(phoneKey, card).catch(() => {});
+  const list = (state.loyalty ||= []);
+  const idx = list.findIndex((c) => c.phone_key === phoneKey);
+  if (idx === -1) list.unshift(card);
+  else list[idx] = card;
+  saveDb(state);
+  return card;
+}
 
 async function saveCatalogToCloud(state) {
   try {

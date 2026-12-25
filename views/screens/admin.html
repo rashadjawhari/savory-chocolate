@@ -51,6 +51,7 @@
         <button type="button" role="tab" data-tab="gallery">Gallery</button>
         <button type="button" role="tab" data-tab="reviews">Reviews</button>
         <button type="button" role="tab" data-tab="faq">FAQ</button>
+        <button type="button" role="tab" data-tab="loyalty">Loyalty</button>
         <button type="button" role="tab" data-tab="settings">Settings</button>
       </nav>
     </header>
@@ -220,6 +221,43 @@
           <button type="button" class="btn btn-gold btn-sm" id="add-faq-btn">+ Add question</button>
         </div>
         <div id="faq-list"></div>
+      </section>
+
+      <section data-panel="loyalty" hidden>
+        <div class="panel-head">
+          <div>
+            <h1>Loyalty Cards</h1>
+            <p class="muted small">Completed orders earn +1 stamp automatically. Use walk-in stamping below or print counter &amp; physical QR cards.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-outline" id="loyalty-print-counter">Print Counter QR Card</button>
+            <button type="button" class="btn btn-gold" id="loyalty-print-physical">Print Stamp Card</button>
+          </div>
+        </div>
+
+        <div class="settings-grid" style="margin-bottom: 20px;">
+          <form id="loyalty-stamp-form" class="card form-card">
+            <h2>Walk-in Stamp / Lookup</h2>
+            <div class="field-row">
+              <div class="field"><label for="l-in-phone">Customer phone</label><input type="tel" id="l-in-phone" name="phone" maxlength="30" placeholder="03 123 456" required></div>
+              <div class="field"><label for="l-in-name">Customer name (optional)</label><input type="text" id="l-in-name" name="customer_name" maxlength="80" placeholder="Nadia"></div>
+            </div>
+            <div class="form-error alert alert-error" role="alert" hidden></div>
+            <button type="submit" class="btn btn-gold">+1 Stamp</button>
+          </form>
+
+          <form id="loyalty-rule-form" class="card form-card">
+            <h2>Loyalty Rule</h2>
+            <div class="field-row">
+              <div class="field"><label for="l-target">Stamps per reward</label><input type="number" id="l-target" name="loyalty_target" min="2" max="30" value="10" required></div>
+              <div class="field"><label for="l-reward-text">Reward</label><input type="text" id="l-reward-text" name="loyalty_reward" maxlength="120" placeholder="Free signature treat on your 10th visit" required></div>
+            </div>
+            <div class="form-error alert alert-error" role="alert" hidden></div>
+            <button type="submit" class="btn btn-outline">Save rule</button>
+          </form>
+        </div>
+
+        <div id="loyalty-list"></div>
       </section>
 
       <section data-panel="settings" hidden>
