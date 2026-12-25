@@ -250,11 +250,25 @@
             <h2>Loyalty Rule</h2>
             <div class="field-row">
               <div class="field"><label for="l-target">Stamps per reward</label><input type="number" id="l-target" name="loyalty_target" min="2" max="30" value="10" required></div>
-              <div class="field"><label for="l-reward-text">Reward</label><input type="text" id="l-reward-text" name="loyalty_reward" maxlength="120" placeholder="Free signature treat on your 10th visit" required></div>
+              <div class="field">
+                <label for="l-reward-type">Reward type</label>
+                <select id="l-reward-type" name="loyalty_reward_type">
+                  <option value="free">Free product</option>
+                  <option value="percent">% Discount</option>
+                  <option value="amount">Fixed discount ($)</option>
+                  <option value="custom">Custom prize</option>
+                </select>
+              </div>
             </div>
+            <div class="field"><label for="l-reward-text">Prize / Reward description</label><input type="text" id="l-reward-text" name="loyalty_reward" maxlength="120" placeholder="Free signature crepe or dessert" required><span class="hint">Examples: Free Dubai Kunafa Crepe · 20% off next order · $5 off</span></div>
             <div class="form-error alert alert-error" role="alert" hidden></div>
             <button type="submit" class="btn btn-outline">Save rule</button>
           </form>
+        </div>
+
+        <div class="kpi-strip" id="loyalty-kpi" style="margin-bottom: 16px;"></div>
+        <div class="toolbar" style="margin-bottom: 14px;">
+          <input type="search" id="loyalty-search" class="search-input" placeholder="Search loyalty customers by name, phone, or order…">
         </div>
 
         <div id="loyalty-list"></div>

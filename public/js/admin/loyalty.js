@@ -5,6 +5,13 @@ import { qrSvg } from '/js/qr.js';
 let cards = [];
 let target = DEFAULT_LOYALTY_TARGET;
 let rewardText = DEFAULT_LOYALTY_REWARD;
+let searchQuery = '';
+
+const REWARD_TEMPLATES = {
+  free: 'Free signature crepe or dessert',
+  percent: '20% off your next order',
+  amount: '$5 off your next order',
+};
 
 export async function load() {
   try {
@@ -22,14 +29,30 @@ export async function load() {
 }
 
 function render() {
-  if (!cards.length) {
-    $('#loyalty-list').innerHTML = emptyCard('🎁', 'No loyalty cards yet. Completed orders or walk-in stamps will appear here.');
+  const kpiEl = $('#loyalty-kpi');
+  if (kpiEl) {
+    const readyCount = cards.filter((c) => loyaltyProgress(c.stamps, target).rewardReady).length;
+    const totalStamps = cards.reduce((s, c) => s + (Number(c.stamps) || 0), 0);
+    const totalRedeemed = cards.reduce((s, c) => s + (Number(c.redeemed_count) || 0), 0);
+    kpiEl.innerHTML = `
+      <div class="card kpi-card"><span class="kpi-label">Loyalty Members</span><strong class="kpi-val">${cards.length}</strong></div>
+      <div class="card kpi-card"><span class="kpi-label">Ready to Redeem</span><strong class="kpi-val">${readyCount}</strong></div>
+      <div class="card kpi-card"><span class="kpi-label">Active Stamps</span><strong class="kpi-val">${totalStamps}</strong></div>
+      <div class="card kpi-card"><span class="kpi-label">Rewards Redeemed</span><strong class="kpi-val">${totalRedeemed}</strong></div>`;
+  }
+
+  const visible = searchQuery
+    ? cards.filter((c) => `${c.customer_name || ''} ${c.customer_phone || ''} ${c.phone_key || ''} ${c.last_order_code || ''}`.toLowerCase().includes(searchQuery))
+    : cards;
+
+  if (!visible.length) {
+    $('#loyalty-list').innerHTML = emptyCard('🎁', cards.length ? 'No matching loyalty customers.' : 'No loyalty cards yet. Completed orders or walk-in stamps will appear here.');
     return;
   }
   $('#loyalty-list').innerHTML = `
     <div class="card list-card">
-      <div class="list-head"><h2>Members</h2><span class="hint">${cards.length} card${cards.length === 1 ? '' : 's'} · ${target} stamps = reward</span></div>
-      ${cards.map((c) => {
+      <div class="list-head"><h2>Loyalty Customers</h2><span class="hint">${visible.length} customer${visible.length === 1 ? '' : 's'} · ${target} stamps = ${esc(rewardText)}</span></div>
+      ${visible.map((c) => {
         const prog = loyaltyProgress(c.stamps, target);
         return `
           <div class="row">
@@ -67,6 +90,16 @@ $('#loyalty-stamp-form').addEventListener('submit', async (e) => {
   } catch (err) {
     formError(form, err.message);
   }
+});
+
+$('#l-reward-type')?.addEventListener('change', (e) => {
+  const tpl = REWARD_TEMPLATES[e.target.value];
+  if (tpl) $('#l-reward-text').value = tpl;
+});
+
+$('#loyalty-search')?.addEventListener('input', (e) => {
+  searchQuery = e.target.value.trim().toLowerCase();
+  render();
 });
 
 $('#loyalty-rule-form').addEventListener('submit', async (e) => {
